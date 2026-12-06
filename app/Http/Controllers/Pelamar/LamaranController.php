@@ -93,12 +93,12 @@ class LamaranController extends Controller
             return $this->errorResponse($request, 'Lowongan tidak tersedia atau telah melewati batas waktu.', 422);
         }
 
-        $alreadyApplied = Lamaran::query()
+        $existingLamaran = Lamaran::query()
             ->where('lowongan_id', $lowongan->id)
             ->where('pencari_kerja_id', $pelamar->id)
-            ->exists();
+            ->first();
 
-        if ($alreadyApplied) {
+        if ($existingLamaran !== null && ! $lowongan->canBeReappliedBy($existingLamaran)) {
             return $this->errorResponse($request, 'Anda sudah pernah melamar pada lowongan ini.', 422);
         }
 

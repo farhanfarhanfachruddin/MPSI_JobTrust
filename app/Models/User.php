@@ -15,7 +15,9 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const ROLE_ADMIN = 'admin';
+
     public const ROLE_PERUSAHAAN = 'perusahaan';
+
     public const ROLE_PENCARI_KERJA = 'pencari_kerja';
 
     protected $table = 'users';
@@ -29,6 +31,7 @@ class User extends Authenticatable
         'password',
         'role',
         'aktif',
+        'foto_profil_path',
     ];
 
     /**
@@ -100,5 +103,17 @@ class User extends Authenticatable
             self::ROLE_PERUSAHAAN => 'perusahaan.dashboard',
             default => 'pelamar.dashboard',
         };
+    }
+
+    public function fotoProfilUrl(): ?string
+    {
+        if (empty($this->foto_profil_path)) {
+            return null;
+        }
+
+        return route('public.user.avatar', [
+            'user' => $this,
+            'v' => $this->updated_at?->timestamp ?? 1,
+        ]);
     }
 }

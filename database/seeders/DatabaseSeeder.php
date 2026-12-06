@@ -278,6 +278,7 @@ class DatabaseSeeder extends Seeder
             cvFilePath: 'cv/cv_budi_santoso.pdf',
             cvFileName: 'CV_Budi_Santoso.pdf',
             cvSummary: 'Backend Engineer berpengalaman 3 tahun di Makassar menggunakan Go, PostgreSQL, REST API, Docker, dan Git.',
+            avatarPath: $this->seedPublicImage('avatars/budi_santoso.png', 29, 99, 237),
         );
 
         // 7. Pencari Kerja 2 (Nonaktif — uji NFR-01)
@@ -317,6 +318,7 @@ class DatabaseSeeder extends Seeder
             cvFilePath: 'cv/cv_siti_rahma.pdf',
             cvFileName: 'CV_Siti_Rahma.pdf',
             cvSummary: 'Software & UI/UX Engineer 4 tahun di Makassar dengan keahlian Go, PostgreSQL, REST API, Figma, UI/UX Design, dan Docker.',
+            avatarPath: $this->seedPublicImage('avatars/siti_rahma.png', 16, 185, 129),
         );
 
         // 9. Pencari Kerja 4 (Aktif — Rina Putri)
@@ -332,6 +334,7 @@ class DatabaseSeeder extends Seeder
             cvFilePath: 'cv/cv_rina_putri.pdf',
             cvFileName: 'CV_Rina_Putri.pdf',
             cvSummary: 'Barista & Crew F&B berpengalaman 1 tahun di Parepare dengan skill Barista, Latte Art, Kasir POS, dan Pelayanan Pelanggan.',
+            avatarPath: $this->seedPublicImage('avatars/rina_putri.png', 217, 119, 6),
         );
 
         // 10. Lowongan Kerja (4 Lowongan dengan 12 Standar Informasi Lengkap)
@@ -698,6 +701,7 @@ class DatabaseSeeder extends Seeder
         string $cvFilePath,
         string $cvFileName,
         string $cvSummary,
+        ?string $avatarPath = null,
     ): PencariKerja {
         [, $pelamar] = $this->seedPelamarWithCv(
             email: $email,
@@ -712,6 +716,7 @@ class DatabaseSeeder extends Seeder
             cvFileName: $cvFileName,
             cvSummary: $cvSummary,
             aktif: $aktif,
+            avatarPath: $avatarPath,
         );
 
         return $pelamar;
@@ -734,6 +739,7 @@ class DatabaseSeeder extends Seeder
         string $cvFileName,
         string $cvSummary,
         bool $aktif = true,
+        ?string $avatarPath = null,
     ): array {
         $user = User::query()->updateOrCreate(
             ['email' => $email],
@@ -742,6 +748,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $passwordHash,
                 'role' => User::ROLE_PENCARI_KERJA,
                 'aktif' => $aktif,
+                'foto_profil_path' => $avatarPath,
                 'email_verified_at' => now(),
             ],
         );
@@ -823,6 +830,21 @@ class DatabaseSeeder extends Seeder
 
     private function seedLogoPng(string $path, int $r, int $g, int $b): string
     {
+        return $this->seedPublicImage($path, $r, $g, $b);
+    }
+
+    private function seedPublicImage(string $path, int $r, int $g, int $b): string
+    {
+        $assetFile = database_path('seeders/assets/'.$path);
+        if (is_file($assetFile)) {
+            $bytes = file_get_contents($assetFile);
+            if ($bytes !== false) {
+                Storage::disk('public')->put($path, $bytes);
+
+                return $path;
+            }
+        }
+
         $png = $this->buildMinimalPng(16, 16, $r, $g, $b);
         Storage::disk('public')->put($path, $png);
 

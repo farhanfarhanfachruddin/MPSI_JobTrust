@@ -39,6 +39,7 @@ class ProfilController extends Controller
         return view('perusahaan.profil', [
             'perusahaan' => $perusahaan,
             'dokumens' => $dokumens,
+            'sulawesiProvinsi' => config('sulawesi.provinsi', []),
         ]);
     }
 
@@ -46,20 +47,74 @@ class ProfilController extends Controller
     {
         $user = $request->user();
         $validated = $request->validated();
+        $existingPerusahaan = $user->perusahaan()->first();
 
-        $perusahaan = DB::transaction(function () use ($user, $validated) {
-            $user->update(['name' => $validated['nama_perusahaan']]);
+        $oldLogoPath = $existingPerusahaan?->logo_path;
+        $oldUserAvatarPath = $user->foto_profil_path;
+        $newLogoPath = null;
+
+        if ($request->hasFile('logo')) {
+            $newLogoPath = $this->privateFileService->storeLogo($request->file('logo'), 'logo');
+        }
+
+        $removeLogo = $request->boolean('hapus_logo') && $newLogoPath === null;
+
+        $optionalFields = [
+            'nama_pic',
+            'jabatan_pic',
+            'no_whatsapp',
+            'provinsi',
+            'kabupaten_kota',
+            'bentuk_badan_usaha',
+            'skala_perusahaan',
+            'nib',
+            'npwp',
+            'website_url',
+            'media_sosial',
+            'google_maps_url',
+            'deskripsi_perusahaan',
+        ];
+
+        $perusahaan = DB::transaction(function () use ($request, $user, $validated, $newLogoPath, $removeLogo, $optionalFields) {
+            $userPayload = ['name' => $validated['nama_perusahaan']];
+            if ($newLogoPath !== null || $removeLogo) {
+                $userPayload['foto_profil_path'] = null;
+            }
+            $user->update($userPayload);
+
+            $companyPayload = [
+                'nama_perusahaan' => $validated['nama_perusahaan'],
+                'bidang_industri' => $validated['bidang_industri'],
+                'alamat' => $validated['alamat'],
+                'email_kontak' => $validated['email_kontak'],
+            ];
+
+            if ($newLogoPath !== null) {
+                $companyPayload['logo_path'] = $newLogoPath;
+            } elseif ($removeLogo) {
+                $companyPayload['logo_path'] = null;
+            }
+
+            foreach ($optionalFields as $field) {
+                if ($request->exists($field)) {
+                    $val = $validated[$field] ?? null;
+                    $companyPayload[$field] = ($val === '') ? null : $val;
+                }
+            }
 
             return $user->perusahaan()->updateOrCreate(
                 ['user_id' => $user->id],
-                [
-                    'nama_perusahaan' => $validated['nama_perusahaan'],
-                    'bidang_industri' => $validated['bidang_industri'],
-                    'alamat' => $validated['alamat'],
-                    'email_kontak' => $validated['email_kontak'],
-                ],
+                $companyPayload,
             );
         });
+
+        if (($newLogoPath !== null || $removeLogo) && ! empty($oldLogoPath)) {
+            $this->privateFileService->deletePublicFile($oldLogoPath);
+        }
+
+        if (($newLogoPath !== null || $removeLogo) && ! empty($oldUserAvatarPath)) {
+            $this->privateFileService->deletePublicFile($oldUserAvatarPath);
+        }
 
         $user->unsetRelation('perusahaan');
 

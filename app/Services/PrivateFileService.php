@@ -125,6 +125,44 @@ class PrivateFileService
         return $storedPath;
     }
 
+    public function storeAvatar(UploadedFile $file, string $field = 'foto_profil'): string
+    {
+        $mime = $this->resolveAndValidateFile(
+            $file,
+            self::ALLOWED_LOGO_MIMES,
+            $field,
+            'Foto profil wajib berformat JPG atau PNG.',
+            self::MAX_LOGO_SIZE_BYTES,
+            'Ukuran foto profil maksimal adalah 2 MB.',
+        );
+
+        $extension = self::ALLOWED_LOGO_MIMES[$mime];
+        $storedName = Str::uuid()->toString().'.'.$extension;
+        $storedPath = Storage::disk('public')->putFileAs('avatars', $file, $storedName);
+
+        if ($storedPath === false) {
+            throw ValidationException::withMessages([
+                $field => 'Gagal menyimpan foto profil.',
+            ]);
+        }
+
+        return $storedPath;
+    }
+
+    public function deletePublicFile(?string $path): void
+    {
+        if (! empty($path) && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
+    public function deleteLocalFile(?string $path): void
+    {
+        if (! empty($path) && Storage::disk('local')->exists($path)) {
+            Storage::disk('local')->delete($path);
+        }
+    }
+
     public function storeLegalitas(Perusahaan $perusahaan, UploadedFile $file, string $jenisDokumen): DokumenPerusahaan
     {
         if (! in_array($jenisDokumen, self::ALLOWED_JENIS_DOKUMEN, true)) {

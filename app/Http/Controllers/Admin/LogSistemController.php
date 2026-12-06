@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LogSistem;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -53,5 +54,57 @@ class LogSistemController extends Controller
             'aksiOptions' => $aksiOptions,
             'statusOptions' => $statusOptions,
         ]);
+    }
+
+    public function destroy(Request $request, LogSistem $logSistem): JsonResponse|RedirectResponse
+    {
+        $logSistem->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Log sistem berhasil dihapus.',
+            ]);
+        }
+
+        return back()->with('success', 'Log sistem berhasil dihapus.');
+    }
+
+    public function destroyBulk(Request $request): JsonResponse|RedirectResponse
+    {
+        $mode = (string) $request->input('mode', 'selected');
+
+        if ($mode === 'all') {
+            $deleted = LogSistem::query()->delete();
+
+            $message = $deleted > 0
+                ? "Sebanyak {$deleted} log sistem berhasil dihapus."
+                : 'Tidak ada log sistem untuk dihapus.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message, 'deleted' => $deleted]);
+            }
+
+            return back()->with('success', $message);
+        }
+
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:log_sistems,id'],
+        ], [
+            'ids.required' => 'Pilih minimal satu log sistem yang ingin dihapus.',
+            'ids.min' => 'Pilih minimal satu log sistem yang ingin dihapus.',
+        ]);
+
+        $deleted = LogSistem::query()
+            ->whereIn('id', $validated['ids'])
+            ->delete();
+
+        $message = "Sebanyak {$deleted} log sistem terpilih berhasil dihapus.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'deleted' => $deleted]);
+        }
+
+        return back()->with('success', $message);
     }
 }

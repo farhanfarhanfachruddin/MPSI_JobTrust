@@ -129,7 +129,7 @@ class StoreLowonganRequest extends FormRequest
             'gaji_max.gte' => 'Gaji maksimal tidak boleh lebih kecil dari gaji minimal.',
             'sistem_kerja.in' => 'Sistem kerja harus berupa WFO, WFH, Hybrid, atau Penempatan Luar Kota.',
             'jenis_kerja.in' => 'Jenis kerja harus berupa Full-time, Part-time, Kontrak, atau Magang.',
-            'jam_kerja.required' => 'Jam kerja wajib diisi.',
+            'jam_kerja.required' => 'Jam kerja wajib dipilih.',
             'dokumen_persyaratan.required' => 'Dokumen persyaratan yang harus disiapkan pelamar wajib diisi.',
             'batas_waktu.required' => 'Batas waktu pendaftaran wajib diisi.',
             'batas_waktu.after' => 'Batas waktu pendaftaran harus setelah hari ini.',

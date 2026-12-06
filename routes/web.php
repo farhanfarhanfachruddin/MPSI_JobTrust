@@ -4,8 +4,10 @@ use App\Http\Controllers\Admin\AkunController as AdminAkunController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\LogSistemController as AdminLogSistemController;
 use App\Http\Controllers\Admin\PengaduanController as AdminPengaduanController;
+use App\Http\Controllers\Admin\ProfilController as AdminProfilController;
 use App\Http\Controllers\Admin\VerifikasiLowonganController as AdminVerifikasiLowonganController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\Pelamar\CvController as PelamarCvController;
 use App\Http\Controllers\Pelamar\DashboardController as PelamarDashboardController;
@@ -25,6 +27,7 @@ Route::get('/', [PublicLowonganController::class, 'home'])->name('home');
 Route::get('/lowongan', [PublicLowonganController::class, 'index'])->name('public.lowongan.index');
 Route::get('/lowongan/{lowongan}', [PublicLowonganController::class, 'show'])->name('public.lowongan.show');
 Route::get('/media/logo/{perusahaan}', [PrivateFileController::class, 'showLogo'])->name('public.perusahaan.logo');
+Route::get('/media/avatar/{user}', [PrivateFileController::class, 'showAvatar'])->name('public.user.avatar');
 
 // Autentikasi
 Route::middleware('guest')->group(function (): void {
@@ -44,6 +47,11 @@ Route::post('/keluar', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
+Route::middleware(['auth', 'active'])->group(function (): void {
+    Route::get('/notifikasi/{notifikasi}/buka', [NotifikasiController::class, 'open'])->name('notifikasi.open');
+    Route::delete('/notifikasi', [NotifikasiController::class, 'clear'])->name('notifikasi.clear');
+});
+
 // Berkas Privat (Anti-IDOR, NFR-02)
 Route::middleware(['auth', 'active'])->prefix('berkas')->name('berkas.')->group(function (): void {
     Route::get('/cv/{cv}', [PrivateFileController::class, 'downloadCv'])->name('cv.download');
@@ -54,17 +62,26 @@ Route::middleware(['auth', 'active'])->prefix('berkas')->name('berkas.')->group(
 Route::middleware(['auth', 'active', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
+    Route::get('/profil', [AdminProfilController::class, 'show'])->name('profil.show');
+    Route::put('/profil', [AdminProfilController::class, 'update'])->name('profil.update');
+
     Route::get('/akun', [AdminAkunController::class, 'index'])->name('akun.index');
+    Route::put('/akun/{user}', [AdminAkunController::class, 'update'])->name('akun.update');
+    Route::delete('/akun/{user}', [AdminAkunController::class, 'destroy'])->name('akun.destroy');
     Route::patch('/akun/{user}/toggle-aktif', [AdminAkunController::class, 'toggleAktif'])->name('akun.toggle-aktif');
     Route::patch('/perusahaan/{perusahaan}/verifikasi', [AdminAkunController::class, 'verifikasiPerusahaan'])->name('perusahaan.verifikasi');
 
     Route::get('/verifikasi-lowongan', [AdminVerifikasiLowonganController::class, 'index'])->name('verifikasi-lowongan.index');
     Route::patch('/lowongan/{lowongan}/tinjau', [AdminVerifikasiLowonganController::class, 'tinjau'])->name('lowongan.tinjau');
+    Route::patch('/lowongan/{lowongan}/status', [AdminVerifikasiLowonganController::class, 'updateStatus'])->name('lowongan.status');
+    Route::delete('/lowongan/{lowongan}', [AdminVerifikasiLowonganController::class, 'destroy'])->name('lowongan.destroy');
 
     Route::get('/pengaduan', [AdminPengaduanController::class, 'index'])->name('pengaduan.index');
     Route::patch('/pengaduan/{laporan}', [AdminPengaduanController::class, 'tindak'])->name('pengaduan.tindak');
 
     Route::get('/log-sistem', [AdminLogSistemController::class, 'index'])->name('log-sistem.index');
+    Route::delete('/log-sistem', [AdminLogSistemController::class, 'destroyBulk'])->name('log-sistem.destroy-bulk');
+    Route::delete('/log-sistem/{logSistem}', [AdminLogSistemController::class, 'destroy'])->name('log-sistem.destroy');
 });
 
 // Perusahaan
@@ -81,6 +98,7 @@ Route::middleware(['auth', 'active', 'role:perusahaan'])->prefix('perusahaan')->
     Route::get('/lowongan/{lowongan}/edit', [PerusahaanLowonganController::class, 'edit'])->name('lowongan.edit');
     Route::put('/lowongan/{lowongan}', [PerusahaanLowonganController::class, 'update'])->name('lowongan.update');
     Route::patch('/lowongan/{lowongan}/tutup', [PerusahaanLowonganController::class, 'tutup'])->name('lowongan.tutup');
+    Route::delete('/lowongan/{lowongan}', [PerusahaanLowonganController::class, 'destroy'])->name('lowongan.destroy');
 
     Route::get('/kandidat', [PerusahaanKandidatController::class, 'index'])->name('kandidat.index');
     Route::patch('/lamaran/{lamaran}/keputusan', [PerusahaanKandidatController::class, 'keputusan'])->name('lamaran.keputusan');

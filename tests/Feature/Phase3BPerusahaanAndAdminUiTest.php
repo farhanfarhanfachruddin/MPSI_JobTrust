@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Cv;
 use App\Models\DokumenPerusahaan;
 use App\Models\KriteriaLowongan;
-use App\Models\Lamaran;
 use App\Models\LaporanPengaduan;
 use App\Models\Lowongan;
 use App\Models\PencariKerja;
@@ -60,7 +59,7 @@ class Phase3BPerusahaanAndAdminUiTest extends TestCase
             ->assertSee('Dokumen Legalitas')
             ->assertSee('Terverifikasi');
 
-        // 2. Browser form: buat lowongan + kriteria -> otomatis Terpublikasi
+        // 2. Browser form: buat lowongan + kriteria -> Menunggu verifikasi Admin
         $this->actingAs($companyUser)
             ->post('/perusahaan/lowongan', [
                 'judul' => 'Backend Engineer (Go)',
@@ -77,7 +76,8 @@ class Phase3BPerusahaanAndAdminUiTest extends TestCase
             ->assertSessionHas('success');
 
         $lowongan = Lowongan::query()->where('judul', 'Backend Engineer (Go)')->firstOrFail();
-        $this->assertSame('Terpublikasi', $lowongan->status);
+        $this->assertSame('Menunggu', $lowongan->status);
+        $lowongan->update(['status' => 'Terpublikasi']);
 
         // Edit lowongan: 200 untuk pemilik, 403 untuk perusahaan lain
         $this->actingAs($companyUser)
@@ -192,7 +192,7 @@ class Phase3BPerusahaanAndAdminUiTest extends TestCase
             ->assertSee('border-[#103080]')
             ->assertSee('Dashboard Platform')
             ->assertSee('Aktivitas Terbaru')
-            ->assertSee('Buka Antrean Lowongan');
+            ->assertSee('Buka Kelola Lowongan');
 
         $this->actingAs($admin)
             ->get('/admin/akun')
@@ -203,7 +203,9 @@ class Phase3BPerusahaanAndAdminUiTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin/verifikasi-lowongan')
             ->assertOk()
-            ->assertSee('Tinjau Lowongan')
+            ->assertSee('Kelola Lowongan')
+            ->assertSee('Antrean Tinjau')
+            ->assertSee('Kelola Semua Lowongan')
             ->assertSee('Junior QA Tester')
             ->assertSee('Setujui');
 

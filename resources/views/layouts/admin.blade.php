@@ -1,9 +1,16 @@
 @php
     $authUser = auth()->user();
+    $notifikasis = $authUser
+        ? $authUser->notifikasis()->latest()->take(10)->get()
+        : collect();
+    $unreadCount = $authUser
+        ? $authUser->notifikasis()->count()
+        : 0;
     $nameParts = preg_split('/\s+/', trim((string) ($authUser?->name ?? 'AD'))) ?: ['AD'];
     $initials = strtoupper(
         substr($nameParts[0] ?? 'A', 0, 1).(isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : substr($nameParts[0] ?? 'D', 1, 1))
     );
+    $avatarUrl = $authUser?->fotoProfilUrl();
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -55,7 +62,7 @@
                     <a href="{{ route('admin.verifikasi-lowongan.index') }}"
                        class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('admin.verifikasi-lowongan.*') ? 'border-l-4 border-[#103080] bg-[#EFF6FF] text-[#103080] rounded-l-none' : 'text-slate-600 hover:bg-slate-50 hover:text-[#0B1F4B]' }}">
                         <x-icon name="clipboard-check" class="size-5" />
-                        <span>Tinjau Lowongan</span>
+                        <span>Kelola Lowongan</span>
                     </a>
 
                     <a href="{{ route('admin.pengaduan.index') }}"
@@ -68,6 +75,12 @@
                        class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('admin.log-sistem.*') ? 'border-l-4 border-[#103080] bg-[#EFF6FF] text-[#103080] rounded-l-none' : 'text-slate-600 hover:bg-slate-50 hover:text-[#0B1F4B]' }}">
                         <x-icon name="file-text" class="size-5" />
                         <span>Log Sistem</span>
+                    </a>
+
+                    <a href="{{ route('admin.profil.show') }}"
+                       class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors duration-150 {{ request()->routeIs('admin.profil.*') ? 'border-l-4 border-[#103080] bg-[#EFF6FF] text-[#103080] rounded-l-none' : 'text-slate-600 hover:bg-slate-50 hover:text-[#0B1F4B]' }}">
+                        <x-icon name="user" class="size-5" />
+                        <span>Profil Admin</span>
                     </a>
                 </nav>
             </div>
@@ -103,14 +116,75 @@
                     </div>
                 </div>
 
-                <div class="flex shrink-0 items-center gap-2.5">
-                    <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#103080] text-xs font-bold text-white">
-                        {{ $initials }}
+                <div class="flex shrink-0 items-center gap-3">
+                    <div class="relative" x-data="{ openNotif: false }">
+                        <button type="button" @click="openNotif = !openNotif"
+                                class="relative flex size-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#0B1F4B]"
+                                aria-label="Notifikasi Admin">
+                            <x-icon name="bell" class="size-5" />
+                            @if ($unreadCount > 0)
+                                <span class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                                    {{ $unreadCount > 9 ? '9+' : $unreadCount }}
+                                </span>
+                            @endif
+                        </button>
+
+                        <div x-show="openNotif" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 scale-95"
+                             x-transition:enter-end="opacity-100 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 scale-100"
+                             x-transition:leave-end="opacity-0 scale-95"
+                             @click.outside="openNotif = false"
+                             class="absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-bold text-[#0B1F4B]">Notifikasi Admin</span>
+                                    @if ($unreadCount > 0)
+                                        <span class="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#103080]">{{ $unreadCount }}</span>
+                                    @endif
+                                </div>
+                                @if ($notifikasis->isNotEmpty())
+                                    <form method="POST" action="{{ route('notifikasi.clear') }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-[11px] font-bold text-rose-600 hover:underline">
+                                            Bersihkan
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                            <div class="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                                @forelse ($notifikasis as $notif)
+                                    <a href="{{ route('notifikasi.open', $notif) }}"
+                                       class="block bg-[#EFF6FF]/60 px-4 py-3 transition-colors hover:bg-slate-50">
+                                        <p class="text-xs font-bold text-[#0B1F4B]">{{ $notif->judul }}</p>
+                                        <p class="mt-0.5 line-clamp-2 text-xs text-slate-600">{{ $notif->pesan }}</p>
+                                        <p class="mt-1 text-[11px] text-slate-400">{{ $notif->created_at?->diffForHumans() }}</p>
+                                    </a>
+                                @empty
+                                    <div class="px-4 py-6 text-center text-xs text-slate-500">Belum ada notifikasi.</div>
+                                @endforelse
+                            </div>
+                        </div>
                     </div>
-                    <div class="hidden min-w-0 leading-tight sm:block">
-                        <p class="truncate text-sm font-bold text-[#0B1F4B]">{{ $authUser?->name }}</p>
-                        <p class="truncate text-xs text-slate-500">{{ $authUser?->email }}</p>
-                    </div>
+
+                    <a href="{{ route('admin.profil.show') }}"
+                       class="flex shrink-0 items-center gap-2.5 rounded-xl px-2 py-1 transition-colors hover:bg-slate-50">
+                        @if ($avatarUrl)
+                            <img src="{{ $avatarUrl }}" alt="Foto {{ $authUser?->name }}"
+                                 class="size-9 shrink-0 rounded-full border border-slate-200 object-cover">
+                        @else
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#103080] text-xs font-bold text-white">
+                                {{ $initials }}
+                            </div>
+                        @endif
+                        <div class="hidden min-w-0 leading-tight sm:block">
+                            <p class="truncate text-sm font-bold text-[#0B1F4B]">{{ $authUser?->name }}</p>
+                            <p class="truncate text-xs text-slate-500">{{ $authUser?->email }}</p>
+                        </div>
+                    </a>
                 </div>
             </header>
 

@@ -57,6 +57,7 @@
                                 @foreach ($kandidats as $lamaran)
                                     @php
                                         $pelamar = $lamaran->pencariKerja;
+                                        $pelamarPhotoUrl = $pelamar->user?->fotoProfilUrl();
                                         $words = preg_split('/\s+/', trim($pelamar->nama_lengkap ?? 'PL')) ?: ['PL'];
                                         $init = strtoupper(substr($words[0] ?? 'P', 0, 1).(isset($words[1]) ? substr($words[1], 0, 1) : substr($words[0] ?? 'L', 1, 1)));
                                         $score = (float) $lamaran->skor_kecocokan;
@@ -66,9 +67,14 @@
                                         class="cursor-pointer transition-colors duration-150">
                                         <td class="px-5 py-3.5">
                                             <div class="flex min-w-0 items-center gap-3">
-                                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-xs font-bold text-white">
-                                                    {{ $init }}
-                                                </span>
+                                                @if ($pelamarPhotoUrl)
+                                                    <img src="{{ $pelamarPhotoUrl }}" alt="Foto {{ $pelamar->nama_lengkap }}"
+                                                         class="size-9 shrink-0 rounded-full border border-slate-200 object-cover">
+                                                @else
+                                                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-xs font-bold text-white">
+                                                        {{ $init }}
+                                                    </span>
+                                                @endif
                                                 <div class="min-w-0">
                                                     <p class="truncate font-bold text-[#0B1F4B]">{{ $pelamar->nama_lengkap }}</p>
                                                     <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -116,6 +122,7 @@
                 @forelse ($kandidats as $lamaran)
                     @php
                         $pelamar = $lamaran->pencariKerja;
+                        $pelamarPhotoUrl = $pelamar->user?->fotoProfilUrl();
                         $words = preg_split('/\s+/', trim($pelamar->nama_lengkap ?? 'PL')) ?: ['PL'];
                         $init = strtoupper(substr($words[0] ?? 'P', 0, 1).(isset($words[1]) ? substr($words[1], 0, 1) : substr($words[0] ?? 'L', 1, 1)));
                     @endphp
@@ -126,9 +133,14 @@
                          class="jt-card sticky top-20 p-5">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex min-w-0 items-start gap-3">
-                                <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-sm font-bold text-white">
-                                    {{ $init }}
-                                </span>
+                                @if ($pelamarPhotoUrl)
+                                    <img src="{{ $pelamarPhotoUrl }}" alt="Foto {{ $pelamar->nama_lengkap }}"
+                                         class="size-11 shrink-0 rounded-full border border-slate-200 object-cover">
+                                @else
+                                    <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-sm font-bold text-white">
+                                        {{ $init }}
+                                    </span>
+                                @endif
                                 <div class="min-w-0">
                                     <h3 class="truncate text-base font-bold text-[#0B1F4B]">{{ $pelamar->nama_lengkap }}</h3>
                                     <p class="mt-0.5 truncate text-xs text-slate-500">

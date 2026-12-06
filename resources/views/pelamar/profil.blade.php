@@ -30,11 +30,28 @@
 
     <div class="grid gap-6 lg:grid-cols-12">
         {{-- Panel Kiri: Form Data Diri & Kualifikasi --}}
+        @php
+            $pelamarAvatar = auth()->user()?->fotoProfilUrl();
+            $nameParts = preg_split('/\s+/', trim((string) $pelamar->nama_lengkap)) ?: ['PL'];
+            $pelamarInit = strtoupper(substr($nameParts[0] ?? 'P', 0, 1).(isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : substr($nameParts[0] ?? 'L', 1, 1)));
+        @endphp
         <section class="jt-card min-w-0 p-6 lg:col-span-7"
                  x-data="{
                      skills: @js(array_values($initialSkills)),
                      newSkill: '',
                      saving: false,
+                     photoPreview: @js($pelamarAvatar),
+                     photoName: '',
+                     removePhoto: false,
+                     handlePhotoChange(event) {
+                         const file = event.target.files?.[0];
+                         if (!file) return;
+                         this.photoName = file.name;
+                         this.removePhoto = false;
+                         const reader = new FileReader();
+                         reader.onload = (e) => { this.photoPreview = e.target?.result || null; };
+                         reader.readAsDataURL(file);
+                     },
                      addSkill() {
                          const val = this.newSkill.trim();
                          if (!val) return;
@@ -47,13 +64,66 @@
                      }
                  }">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                <h2 class="text-base font-bold text-[#0B1F4B]">Data Diri &amp; Kualifikasi</h2>
-                <span class="rounded-full border border-blue-200 bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#103080]">Acuan Auto-Screening</span>
+                <div class="flex min-w-0 items-center gap-3">
+                    <template x-if="photoPreview && !removePhoto">
+                        <img :src="photoPreview" alt="Foto {{ $pelamar->nama_lengkap }}"
+                             class="size-11 shrink-0 rounded-full border border-slate-200 object-cover">
+                    </template>
+                    <template x-if="!photoPreview || removePhoto">
+                        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-sm font-bold text-white">
+                            {{ $pelamarInit }}
+                        </span>
+                    </template>
+                    <div class="min-w-0">
+                        <h2 class="truncate text-base font-bold text-[#0B1F4B]">Data Diri &amp; Kualifikasi</h2>
+                        <p class="truncate text-xs text-slate-500">{{ auth()->user()?->email }}</p>
+                    </div>
+                </div>
+                <span class="shrink-0 rounded-full border border-blue-200 bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#103080]">Acuan Auto-Screening</span>
             </div>
 
-            <form method="POST" action="{{ route('pelamar.profil.update') }}" @submit="addSkill(); saving = true" class="mt-5 space-y-4">
+            <form method="POST" action="{{ route('pelamar.profil.update') }}" enctype="multipart/form-data" @submit="addSkill(); saving = true" class="mt-5 space-y-4">
                 @csrf
                 @method('PUT')
+
+                {{-- Foto Profil Pelamar --}}
+                <div class="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
+                    <label class="block text-xs font-bold text-slate-700">Foto Profil</label>
+                    <div class="mt-2.5 flex flex-wrap items-center gap-3.5">
+                        <template x-if="photoPreview && !removePhoto">
+                            <img :src="photoPreview" alt="Preview Foto Profil"
+                                 class="size-14 shrink-0 rounded-full border border-slate-200 bg-white object-cover">
+                        </template>
+                        <template x-if="!photoPreview || removePhoto">
+                            <span class="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-base font-bold text-white">
+                                {{ $pelamarInit }}
+                            </span>
+                        </template>
+
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input id="foto_profil" name="foto_profil" type="file"
+                                       accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                                       @change="handlePhotoChange($event)"
+                                       class="sr-only">
+                                <label for="foto_profil" class="jt-btn-secondary cursor-pointer px-3 py-1.5 text-xs text-[#1D63ED]">
+                                    <x-icon name="upload" class="size-3.5" />
+                                    <span x-text="photoPreview && !removePhoto ? 'Ganti Foto Profil' : 'Pilih Foto Profil'">Pilih Foto Profil</span>
+                                </label>
+
+                                @if ($pelamarAvatar)
+                                    <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">
+                                        <input type="checkbox" name="hapus_foto" value="1" x-model="removePhoto"
+                                               class="size-3.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500">
+                                        <span>Hapus Foto</span>
+                                    </label>
+                                @endif
+                            </div>
+                            <p class="text-[11px] text-slate-500">Format JPG atau PNG, ukuran maksimal 2 MB.</p>
+                            <p x-show="photoName" x-cloak class="truncate text-xs font-semibold text-[#103080]" x-text="'File dipilih: ' + photoName"></p>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div class="min-w-0">

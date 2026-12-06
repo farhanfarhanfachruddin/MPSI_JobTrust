@@ -53,6 +53,7 @@ class Lowongan extends Model
         'tahapan_seleksi',
         'batas_waktu',
         'status',
+        'revisi_ke',
     ];
 
     /**
@@ -65,6 +66,7 @@ class Lowongan extends Model
         'terbuka_fresh_graduate' => 'boolean',
         'gaji_min' => 'integer',
         'gaji_max' => 'integer',
+        'revisi_ke' => 'integer',
     ];
 
     public function perusahaan(): BelongsTo
@@ -110,5 +112,18 @@ class Lowongan extends Model
         }
 
         return 'Kompetitif';
+    }
+
+    public function canBeReappliedBy(?Lamaran $lamaran): bool
+    {
+        if ($lamaran === null || $this->status !== 'Terpublikasi') {
+            return false;
+        }
+
+        if (! in_array($lamaran->status, ['Ditolak Otomatis', 'Ditolak Manual'], true)) {
+            return false;
+        }
+
+        return (int) ($this->revisi_ke ?? 1) > (int) ($lamaran->lowongan_revisi_ke ?? 1);
     }
 }

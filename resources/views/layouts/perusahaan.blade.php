@@ -1,16 +1,17 @@
 @php
     $authUser = auth()->user();
     $notifikasis = $authUser
-        ? $authUser->notifikasis()->latest()->take(6)->get()
+        ? $authUser->notifikasis()->latest()->take(10)->get()
         : collect();
     $unreadCount = $authUser
-        ? $authUser->notifikasis()->whereNull('dibaca_pada')->count()
+        ? $authUser->notifikasis()->count()
         : 0;
 
     $nameParts = preg_split('/\s+/', trim((string) ($authUser?->name ?? 'PT'))) ?: ['PT'];
     $initials = strtoupper(
         substr($nameParts[0] ?? 'P', 0, 1).(isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : substr($nameParts[0] ?? 'T', 1, 1))
     );
+    $avatarUrl = $authUser?->fotoProfilUrl() ?? $authUser?->perusahaan?->logoUrl();
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -136,16 +137,27 @@
                              x-transition:leave-end="opacity-0 scale-95"
                              @click.outside="openNotif = false"
                              class="absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
-                            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                                <span class="text-sm font-bold text-[#0B1F4B]">Notifikasi Perusahaan</span>
-                                @if ($unreadCount > 0)
-                                    <span class="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D63ED]">{{ $unreadCount }} baru</span>
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-bold text-[#0B1F4B]">Notifikasi Perusahaan</span>
+                                    @if ($unreadCount > 0)
+                                        <span class="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D63ED]">{{ $unreadCount }}</span>
+                                    @endif
+                                </div>
+                                @if ($notifikasis->isNotEmpty())
+                                    <form method="POST" action="{{ route('notifikasi.clear') }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-[11px] font-bold text-rose-600 hover:underline">
+                                            Bersihkan
+                                        </button>
+                                    </form>
                                 @endif
                             </div>
                             <div class="max-h-72 divide-y divide-slate-100 overflow-y-auto">
                                 @forelse ($notifikasis as $notif)
-                                    <a href="{{ $notif->tautan ?: route('perusahaan.dashboard') }}"
-                                       class="block px-4 py-3 transition-colors hover:bg-slate-50 {{ $notif->dibaca_pada === null ? 'bg-[#EFF6FF]/60' : '' }}">
+                                    <a href="{{ route('notifikasi.open', $notif) }}"
+                                       class="block bg-[#EFF6FF]/60 px-4 py-3 transition-colors hover:bg-slate-50">
                                         <p class="text-xs font-bold text-[#0B1F4B]">{{ $notif->judul }}</p>
                                         <p class="mt-0.5 line-clamp-2 text-xs text-slate-600">{{ $notif->pesan }}</p>
                                         <p class="mt-1 text-[11px] text-slate-400">{{ $notif->created_at?->diffForHumans() }}</p>
@@ -158,9 +170,14 @@
                     </div>
 
                     <div class="flex items-center gap-2.5 pl-1">
-                        <div class="flex size-9 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-[#EFF6FF] text-xs font-bold text-[#0B1F4B]">
-                            {{ $initials }}
-                        </div>
+                        @if ($avatarUrl)
+                            <img src="{{ $avatarUrl }}" alt="Logo {{ $authUser?->name }}"
+                                 class="size-9 shrink-0 rounded-xl border border-slate-200 object-cover">
+                        @else
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-[#EFF6FF] text-xs font-bold text-[#0B1F4B]">
+                                {{ $initials }}
+                            </div>
+                        @endif
                         <div class="hidden min-w-0 leading-tight md:block">
                             <p class="truncate text-sm font-bold text-[#0B1F4B]">{{ $authUser?->name }}</p>
                             <p class="truncate text-xs text-slate-500">{{ $authUser?->email }}</p>

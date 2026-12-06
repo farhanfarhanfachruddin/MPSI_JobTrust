@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pelamar;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pelamar\UpdateProfilPelamarRequest;
+use App\Services\PrivateFileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,10 @@ use Illuminate\View\View;
 
 class ProfilController extends Controller
 {
+    public function __construct(
+        private readonly PrivateFileService $privateFileService,
+    ) {}
+
     public function show(Request $request): View
     {
         $user = $request->user();
@@ -36,9 +41,24 @@ class ProfilController extends Controller
     {
         $user = $request->user();
         $validated = $request->validated();
+        $oldPhotoPath = $user->foto_profil_path;
+        $newPhotoPath = null;
 
-        $pelamar = DB::transaction(function () use ($user, $validated) {
-            $user->update(['name' => $validated['nama_lengkap']]);
+        if ($request->hasFile('foto_profil')) {
+            $newPhotoPath = $this->privateFileService->storeAvatar($request->file('foto_profil'));
+        }
+
+        $removePhoto = $request->boolean('hapus_foto') && $newPhotoPath === null;
+
+        $pelamar = DB::transaction(function () use ($user, $validated, $newPhotoPath, $removePhoto) {
+            $userPayload = ['name' => $validated['nama_lengkap']];
+            if ($newPhotoPath !== null) {
+                $userPayload['foto_profil_path'] = $newPhotoPath;
+            } elseif ($removePhoto) {
+                $userPayload['foto_profil_path'] = null;
+            }
+
+            $user->update($userPayload);
 
             return $user->pencariKerja()->updateOrCreate(
                 ['user_id' => $user->id],
@@ -52,6 +72,10 @@ class ProfilController extends Controller
                 ],
             );
         });
+
+        if (($newPhotoPath !== null || $removePhoto) && ! empty($oldPhotoPath)) {
+            $this->privateFileService->deletePublicFile($oldPhotoPath);
+        }
 
         $user->unsetRelation('pencariKerja');
 

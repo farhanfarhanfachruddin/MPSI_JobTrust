@@ -16,7 +16,7 @@ class Phase3EPasswordResetAndDemoPanelTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_page_displays_demo_accounts_panel_only_in_debug_and_shows_forgot_password_link(): void
+    public function test_login_page_hides_demo_accounts_panel_even_in_debug_and_shows_forgot_password_link(): void
     {
         config(['app.debug' => true]);
 
@@ -24,19 +24,8 @@ class Phase3EPasswordResetAndDemoPanelTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('/lupa-kata-sandi');
         $response->assertSee('Lupa kata sandi?');
-        $response->assertSee('Daftar Akun Demo (Sementara untuk Uji Coba)');
-        $response->assertSee('Mode Demo Lokal');
-        $response->assertSee('admin@jobtrust.id');
-        $response->assertSee('owner@kopimattirotasi.id');
-        $response->assertSee('nonaktif@email.com');
-        $response->assertSee('Isi Form');
-        $response->assertSee('Salin');
-
-        // Pastikan panel otomatis hilang jika app.debug dimatikan
-        config(['app.debug' => false]);
-        $prodLikeResponse = $this->get('/masuk');
-        $prodLikeResponse->assertStatus(200);
-        $prodLikeResponse->assertDontSee('Daftar Akun Demo (Sementara untuk Uji Coba)');
+        $response->assertDontSee('Daftar Akun Demo (Sementara untuk Uji Coba)');
+        $response->assertDontSee('Mode Demo Lokal');
     }
 
     public function test_forgot_password_prevents_user_enumeration_and_blocks_inactive_accounts(): void

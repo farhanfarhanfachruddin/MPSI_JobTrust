@@ -88,7 +88,7 @@ class Phase3DDetailedJobPostingTest extends TestCase
 
         $lowongan = Lowongan::query()->where('judul', 'Fullstack Laravel Engineer')->firstOrFail();
 
-        $this->assertSame('Terpublikasi', $lowongan->status);
+        $this->assertSame('Menunggu', $lowongan->status);
         $this->assertSame(3, $lowongan->jumlah_kebutuhan);
         $this->assertSame('Teknik Informatika / Sistem Informasi', $lowongan->jurusan_pendidikan);
         $this->assertSame(['Komunikasi Efektif', 'Problem Solving'], $lowongan->soft_skills);
@@ -132,10 +132,19 @@ class Phase3DDetailedJobPostingTest extends TestCase
         $updateResponse->assertRedirect('/perusahaan/lowongan');
         $lowongan->refresh();
         $this->assertSame('Senior Laravel Engineer', $lowongan->judul);
+        $this->assertSame('Menunggu', $lowongan->status);
         $this->assertSame(2, $lowongan->jumlah_kebutuhan);
         $this->assertFalse($lowongan->terbuka_fresh_graduate);
         $this->assertSame('WFO', $lowongan->sistem_kerja);
         $this->assertSame('Full-time', $lowongan->jenis_kerja);
+
+        // Admin memverifikasi perubahan lowongan menjadi Terpublikasi
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN, 'aktif' => true]);
+        $this->actingAs($admin)
+            ->patch("/admin/lowongan/{$lowongan->id}/status", [
+                'status' => 'Terpublikasi',
+            ])
+            ->assertRedirect();
 
         // 4. Halaman detail publik (/lowongan/{id}) & filter (/lowongan) menampilkan seluruh 12 informasi
         $detailResponse = $this->get("/lowongan/{$lowongan->id}");

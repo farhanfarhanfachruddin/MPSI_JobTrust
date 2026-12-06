@@ -90,7 +90,7 @@
                                     <x-status-badge :status="$lowongan->status" />
                                 </td>
                                 <td class="px-6 py-4 text-right">
-                                    <div class="inline-flex items-center gap-2">
+                                    <div class="inline-flex flex-wrap items-center justify-end gap-2">
                                         <a href="{{ route('perusahaan.kandidat.index', ['lowongan_id' => $lowongan->id]) }}"
                                            class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-[#EFF6FF] px-2.5 py-1.5 text-xs font-bold text-[#103080] transition-colors hover:bg-blue-100">
                                             <x-icon name="users" class="size-4" />
@@ -106,12 +106,23 @@
                                                 @csrf
                                                 @method('PATCH')
                                                 <button type="submit"
-                                                        class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
+                                                        class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100">
                                                     <x-icon name="x-circle" class="size-4" />
                                                     <span>Tutup</span>
                                                 </button>
                                             </form>
                                         @endif
+                                        <form method="POST"
+                                              action="{{ route('perusahaan.lowongan.destroy', $lowongan) }}"
+                                              onsubmit="return confirm('Hapus permanen lowongan {{ addslashes($lowongan->judul) }}? Data pelamar terkait juga akan terhapus.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100">
+                                                <x-icon name="trash" class="size-4" />
+                                                <span>Hapus</span>
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

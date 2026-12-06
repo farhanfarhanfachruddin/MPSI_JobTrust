@@ -52,7 +52,7 @@ class PengaduanController extends Controller
                 judul: "Laporan Pengaduan Baru (#LP-{$laporan->id})",
                 pesan: "{$pelamar->nama_lengkap} melaporkan lowongan '{$lowongan->judul}'. Alasan: {$validated['alasan']}",
                 tipe: 'pengaduan',
-                tautan: '/admin/dashboard',
+                tautan: '/admin/pengaduan',
             );
 
             return $laporan;

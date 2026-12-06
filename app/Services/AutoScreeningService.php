@@ -185,16 +185,22 @@ class AutoScreeningService
             $missingSkills,
             $hardGateReasons,
         ): Lamaran {
-            $lamaran = Lamaran::query()->create([
-                'lowongan_id' => $lowongan->id,
-                'pencari_kerja_id' => $pelamar->id,
-                'cv_id' => $cv->id,
-                'surat_pengantar' => $suratPengantar,
-                'tanggal_lamar' => now(),
-                'skor_kecocokan' => $skorKecocokan,
-                'status' => $status,
-                'alasan_penolakan' => $alasanPenolakan,
-            ]);
+            $lamaran = Lamaran::query()->updateOrCreate(
+                [
+                    'lowongan_id' => $lowongan->id,
+                    'pencari_kerja_id' => $pelamar->id,
+                ],
+                [
+                    'lowongan_revisi_ke' => (int) ($lowongan->revisi_ke ?? 1),
+                    'cv_id' => $cv->id,
+                    'surat_pengantar' => $suratPengantar,
+                    'tanggal_lamar' => now(),
+                    'skor_kecocokan' => $skorKecocokan,
+                    'status' => $status,
+                    'alasan_penolakan' => $alasanPenolakan,
+                    'catatan_perusahaan' => null,
+                ],
+            );
 
             $this->auditLogService->record(
                 user: $pelamar->user,

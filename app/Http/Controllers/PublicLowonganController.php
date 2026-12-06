@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\PencariKerja;
+use App\Models\Perusahaan;
 use App\Services\AutoScreeningService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class PublicLowonganController extends Controller
             'popularSkills' => $popularSkills,
             'platformStats' => [
                 'lowongan_aktif' => (clone $publishedQuery)->count(),
-                'perusahaan_terverifikasi' => \App\Models\Perusahaan::query()->where('status_verifikasi', 'Terverifikasi')->count(),
+                'perusahaan_terverifikasi' => Perusahaan::query()->where('status_verifikasi', 'Terverifikasi')->count(),
             ],
         ]);
     }
@@ -151,6 +152,7 @@ class PublicLowonganController extends Controller
             'pelamar' => $pelamar,
             'pelamarCvs' => $pelamarCvs,
             'existingLamaran' => $existingLamaran,
+            'canReapply' => $lowongan->canBeReappliedBy($existingLamaran),
             'preview' => $preview,
         ]);
     }

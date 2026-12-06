@@ -151,7 +151,7 @@ class JobVerificationService
                     judul: 'Antrean Tinjau Lowongan Baru',
                     pesan: "Lowongan '{$lowongan->judul}' gagal verifikasi otomatis dan perlu ditinjau manual. Catatan: {$catatan}",
                     tipe: 'verifikasi',
-                    tautan: '/admin/dashboard',
+                    tautan: '/admin/verifikasi-lowongan?tab=antrean',
                 );
             }
 

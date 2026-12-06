@@ -8,6 +8,7 @@
     $activeCv = $pelamarCvs->firstWhere('is_aktif', true) ?? $pelamarCvs->first();
     $selectedCvId = old('cv_id', $activeCv?->id);
     $softSkills = array_values(array_filter((array) ($lowongan->soft_skills ?? []), fn ($s) => trim((string) $s) !== ''));
+    $canReapplyNow = $canReapply ?? $lowongan->canBeReappliedBy($existingLamaran ?? null);
 @endphp
 
 @extends($layout)
@@ -342,7 +343,7 @@
 
                     <div class="mt-6 space-y-2.5">
                         @if ($isPelamar)
-                            @if ($existingLamaran)
+                            @if ($existingLamaran && ! $canReapplyNow)
                                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center">
                                     <p class="text-xs font-bold text-emerald-800">Anda sudah melamar lowongan ini</p>
                                     <div class="mt-2 flex items-center justify-center gap-2">
@@ -350,11 +351,24 @@
                                         <a href="{{ route('pelamar.lamaran.index') }}" class="text-xs font-bold text-[#1D63ED] hover:underline">Lihat Riwayat &rarr;</a>
                                     </div>
                                 </div>
-                            @elseif ($lowongan->status === 'Terpublikasi')
-                                <button type="button" @click="openApplyModal = true" class="jt-btn-primary w-full py-3">
-                                    <x-icon name="send" class="size-4" />
-                                    <span>Lamar Sekarang</span>
-                                </button>
+                            @else
+                                @if ($existingLamaran && $canReapplyNow)
+                                    <div class="rounded-xl border border-blue-200 bg-[#EFF6FF] p-3.5 text-center">
+                                        <p class="text-xs font-bold text-[#103080]">Lowongan telah diperbarui oleh perusahaan</p>
+                                        <p class="mt-0.5 text-[11px] text-slate-600">Anda dapat mengajukan lamaran ulang sesuai kriteria terbaru.</p>
+                                        <div class="mt-2 flex items-center justify-center gap-2">
+                                            <x-status-badge :status="$existingLamaran->status" />
+                                            <a href="{{ route('pelamar.lamaran.index') }}" class="text-xs font-bold text-[#1D63ED] hover:underline">Lihat Riwayat &rarr;</a>
+                                        </div>
+                                    </div>
+                                @endif
+
+                                @if ($lowongan->status === 'Terpublikasi')
+                                    <button type="button" @click="openApplyModal = true" class="jt-btn-primary w-full py-3">
+                                        <x-icon name="send" class="size-4" />
+                                        <span>{{ $canReapplyNow ? 'Lamar Sekarang (Lamaran Ulang)' : 'Lamar Sekarang' }}</span>
+                                    </button>
+                                @endif
                             @endif
 
                             <button type="button" @click="openReportModal = true" class="jt-btn-secondary w-full">
@@ -377,7 +391,7 @@
         </div>
 
         {{-- Modal Kirim Lamaran (Teleport ke body agar bebas stacking context) --}}
-        @if ($isPelamar && ! $existingLamaran && $lowongan->status === 'Terpublikasi')
+        @if ($isPelamar && (! $existingLamaran || $canReapplyNow) && $lowongan->status === 'Terpublikasi')
             <template x-teleport="body">
                 <div x-show="openApplyModal" x-cloak
                      x-transition:enter="transition ease-out duration-200"

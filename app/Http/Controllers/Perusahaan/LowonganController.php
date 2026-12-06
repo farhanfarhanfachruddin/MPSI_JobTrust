@@ -7,7 +7,6 @@ use App\Http\Requests\Perusahaan\StoreLowonganRequest;
 use App\Http\Requests\Perusahaan\UpdateLowonganRequest;
 use App\Models\Lowongan;
 use App\Services\AuditLogService;
-use App\Services\JobVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +17,6 @@ use Illuminate\View\View;
 class LowonganController extends Controller
 {
     public function __construct(
-        private readonly JobVerificationService $jobVerificationService,
         private readonly AuditLogService $auditLogService,
     ) {}
 
@@ -84,37 +82,54 @@ class LowonganController extends Controller
         $validated = $request->validated();
         $simpanDraft = $request->boolean('simpan_draft');
 
-        $lowongan = DB::transaction(function () use ($perusahaan, $validated, $simpanDraft): Lowongan {
+        $lowongan = DB::transaction(function () use ($request, $perusahaan, $validated, $simpanDraft): Lowongan {
             $lowongan = $perusahaan->lowongans()->create(
                 $this->extractLowonganPayload($validated, $simpanDraft),
             );
 
             $lowongan->kriteria()->create($this->extractKriteriaPayload($validated));
 
+            if (! $simpanDraft) {
+                $companyName = $perusahaan->nama_perusahaan ?? $request->user()->name;
+
+                $this->auditLogService->record(
+                    user: $request->user(),
+                    aktorModul: $companyName,
+                    aksi: 'ajukan_verifikasi_lowongan',
+                    aktivitasHasil: "Perusahaan mengajukan lowongan baru '{$lowongan->judul}' dan menunggu verifikasi Admin.",
+                    target: $lowongan->judul,
+                    entitas: 'lowongans',
+                    entitasId: $lowongan->id,
+                    statusBadge: 'Menunggu',
+                );
+
+                $this->auditLogService->notifyActiveAdmins(
+                    judul: 'Lowongan Baru Menunggu Verifikasi',
+                    pesan: "Lowongan baru '{$lowongan->judul}' oleh {$companyName} menunggu verifikasi Admin di Antrean Tinjau.",
+                    tipe: 'verifikasi',
+                    tautan: '/admin/verifikasi-lowongan?tab=antrean',
+                );
+            }
+
             return $lowongan;
         });
 
-        if (! $simpanDraft) {
-            $this->jobVerificationService->verifyAutomatically($lowongan);
-            $lowongan->refresh();
-        }
+        $lowongan->refresh()->load(['kriteria', 'verifikasiLowongans']);
 
-        $lowongan->load(['kriteria', 'verifikasiLowongans']);
+        $successMessage = $simpanDraft
+            ? 'Lowongan berhasil disimpan sebagai Draft.'
+            : 'Lowongan berhasil dikirim dengan status Menunggu dan membutuhkan verifikasi Admin.';
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => $simpanDraft
-                    ? 'Lowongan berhasil disimpan sebagai Draft.'
-                    : "Lowongan diproses dengan status: {$lowongan->status}.",
+                'message' => $successMessage,
                 'data' => $lowongan,
             ], 201);
         }
 
         return redirect()
             ->route('perusahaan.lowongan.index')
-            ->with('success', $simpanDraft
-                ? 'Lowongan berhasil disimpan sebagai Draft.'
-                : "Lowongan berhasil dibuat dengan status: {$lowongan->status}.")
+            ->with('success', $successMessage)
             ->with('lowongan_id', $lowongan->id);
     }
 
@@ -125,31 +140,90 @@ class LowonganController extends Controller
         $validated = $request->validated();
         $simpanDraft = $request->boolean('simpan_draft');
 
-        DB::transaction(function () use ($lowongan, $validated, $simpanDraft): void {
-            $lowongan->update($this->extractLowonganPayload($validated, $simpanDraft));
+        DB::transaction(function () use ($request, $lowongan, $validated, $simpanDraft): void {
+            $payload = $this->extractLowonganPayload($validated, $simpanDraft);
+            $payload['revisi_ke'] = ((int) ($lowongan->revisi_ke ?? 1)) + 1;
+
+            $lowongan->update($payload);
 
             $lowongan->kriteria()->updateOrCreate(
                 ['lowongan_id' => $lowongan->id],
                 $this->extractKriteriaPayload($validated),
             );
-        });
 
-        if (! $simpanDraft) {
-            $this->jobVerificationService->verifyAutomatically($lowongan);
-        }
+            if (! $simpanDraft) {
+                $companyName = $request->user()->perusahaan()->first()?->nama_perusahaan ?? $request->user()->name;
+
+                $this->auditLogService->record(
+                    user: $request->user(),
+                    aktorModul: $companyName,
+                    aksi: 'ajukan_verifikasi_edit_lowongan',
+                    aktivitasHasil: "Perusahaan memperbarui lowongan '{$lowongan->judul}' dan mengirimkannya untuk verifikasi Admin.",
+                    target: $lowongan->judul,
+                    entitas: 'lowongans',
+                    entitasId: $lowongan->id,
+                    statusBadge: 'Menunggu',
+                );
+
+                $this->auditLogService->notifyActiveAdmins(
+                    judul: 'Perubahan Lowongan Menunggu Verifikasi',
+                    pesan: "Lowongan '{$lowongan->judul}' oleh {$companyName} telah diperbarui dan membutuhkan verifikasi Admin.",
+                    tipe: 'verifikasi',
+                    tautan: '/admin/verifikasi-lowongan?tab=antrean',
+                );
+            }
+        });
 
         $lowongan->refresh()->load(['kriteria', 'verifikasiLowongans']);
 
+        $successMessage = $simpanDraft
+            ? 'Lowongan berhasil diperbarui dan disimpan sebagai Draft.'
+            : 'Perubahan lowongan berhasil dikirim dengan status Menunggu dan membutuhkan verifikasi Admin.';
+
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Lowongan berhasil diperbarui.',
+                'message' => $successMessage,
                 'data' => $lowongan,
             ]);
         }
 
         return redirect()
             ->route('perusahaan.lowongan.index')
-            ->with('success', 'Lowongan berhasil diperbarui.');
+            ->with('success', $successMessage);
+    }
+
+    public function destroy(Request $request, Lowongan $lowongan): JsonResponse|RedirectResponse
+    {
+        Gate::authorize('manage', $lowongan);
+
+        $lowonganId = $lowongan->id;
+        $judul = $lowongan->judul;
+        $companyName = $request->user()->perusahaan()->first()?->nama_perusahaan ?? $request->user()->name;
+
+        DB::transaction(function () use ($request, $lowongan, $lowonganId, $judul, $companyName): void {
+            $lowongan->delete();
+
+            $this->auditLogService->record(
+                user: $request->user(),
+                aktorModul: $companyName,
+                aksi: 'hapus_lowongan',
+                aktivitasHasil: "Perusahaan menghapus lowongan '{$judul}'.",
+                target: $judul,
+                entitas: 'lowongans',
+                entitasId: $lowonganId,
+                statusBadge: 'Dihapus',
+            );
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => "Lowongan '{$judul}' berhasil dihapus.",
+            ]);
+        }
+
+        return redirect()
+            ->route('perusahaan.lowongan.index')
+            ->with('success', "Lowongan '{$judul}' berhasil dihapus.");
     }
 
     public function tutup(Request $request, Lowongan $lowongan): JsonResponse|RedirectResponse

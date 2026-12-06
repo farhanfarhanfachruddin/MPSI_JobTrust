@@ -36,6 +36,20 @@ class UpdateProfilPelamarRequest extends FormRequest
             'pengalaman_tahun' => ['required', 'integer', 'min:0', 'max:60'],
             'daftar_skill' => ['required', 'array', 'min:1'],
             'daftar_skill.*' => ['required', 'string', 'max:100'],
+            'foto_profil' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'hapus_foto' => ['nullable', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'foto_profil.image' => 'Foto profil harus berupa file gambar.',
+            'foto_profil.mimes' => 'Foto profil wajib berformat JPG atau PNG.',
+            'foto_profil.max' => 'Ukuran foto profil maksimal 2 MB.',
         ];
     }
 }

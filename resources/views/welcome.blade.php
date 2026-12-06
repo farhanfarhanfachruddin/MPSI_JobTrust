@@ -36,7 +36,7 @@
                         <x-icon name="map-pin" class="size-5 text-slate-400" />
                         <label for="hero_lokasi" class="sr-only">Lokasi kerja</label>
                         <input id="hero_lokasi" type="text" name="lokasi" value="{{ request('lokasi') }}"
-                               placeholder="Lokasi (Jakarta, Remote)"
+                               placeholder="Lokasi"
                                class="w-full min-w-0 border-0 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none">
                     </div>
 

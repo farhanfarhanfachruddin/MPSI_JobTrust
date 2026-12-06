@@ -14,7 +14,29 @@
         'NPWP' => 'NPWP',
         'Lainnya' => 'Lainnya',
     ];
-    $logoUrl = $perusahaan->logoUrl();
+    $logoUrl = auth()->user()?->fotoProfilUrl() ?? $perusahaan->logoUrl();
+    $sulawesiMap = $sulawesiProvinsi ?? config('sulawesi.provinsi', []);
+    $initialProvinsi = (string) old('provinsi', $perusahaan->provinsi ?? '');
+    $initialKabupaten = (string) old('kabupaten_kota', $perusahaan->kabupaten_kota ?? '');
+    $skalaOptions = [
+        'UMKM / Perorangan',
+        '1-10 Karyawan',
+        '11-50 Karyawan',
+        '51-200 Karyawan',
+        'Besar (100+ karyawan)',
+        '201-500 Karyawan',
+        '> 500 Karyawan',
+    ];
+    $currentSkala = (string) old('skala_perusahaan', $perusahaan->skala_perusahaan ?? '');
+    if ($currentSkala !== '' && ! in_array($currentSkala, $skalaOptions, true)) {
+        $skalaOptions[] = $currentSkala;
+    }
+
+    $badanUsahaOptions = ['PT', 'CV', 'Yayasan', 'BUMN/Instansi Pemerintah', 'Usaha Perorangan / UMKM'];
+    $currentBadan = (string) old('bentuk_badan_usaha', $perusahaan->bentuk_badan_usaha ?? '');
+    if ($currentBadan !== '' && ! in_array($currentBadan, $badanUsahaOptions, true)) {
+        $badanUsahaOptions[] = $currentBadan;
+    }
 @endphp
 
 @section('content')
@@ -39,7 +61,7 @@
                 </div>
                 <p class="mt-0.5 text-xs text-slate-600">
                     @if ($perusahaan->status_verifikasi === 'Terverifikasi')
-                        Akun penyedia kerja Anda terverifikasi. Lowongan yang lengkap dapat lolos verifikasi otomatis dan langsung dipublikasikan.
+                        Akun penyedia kerja Anda terverifikasi.
                     @elseif ($perusahaan->status_verifikasi === 'Ditolak')
                         Verifikasi legalitas ditolak. Silakan perbarui dokumen legalitas pendukung Anda untuk peninjauan ulang Admin.
                     @else
@@ -52,14 +74,90 @@
     </div>
 
     <div class="grid gap-6 lg:grid-cols-12">
-        {{-- Kolom Kiri: Form Edit Profil + Ringkasan Registrasi --}}
+        {{-- Kolom Kiri: Form Edit Identitas, Foto, & Detail Registrasi / Lokasi Sulawesi --}}
         <div class="min-w-0 space-y-6 lg:col-span-7">
-            <section class="jt-card min-w-0 p-6" x-data="{ saving: false }">
-                <h2 class="border-b border-slate-100 pb-4 text-base font-bold text-[#0B1F4B]">Identitas Perusahaan</h2>
+            <section class="jt-card min-w-0 p-6"
+                     x-data="{
+                         saving: false,
+                         sulawesiMap: @js($sulawesiMap),
+                         provinsi: @js($initialProvinsi),
+                         kabupatenKota: @js($initialKabupaten),
+                         logoPreview: @js($logoUrl),
+                         logoName: '',
+                         removeLogo: false,
+                         get availableKabupaten() {
+                             const list = this.sulawesiMap[this.provinsi] || [];
+                             if (this.kabupatenKota && !list.includes(this.kabupatenKota) && this.provinsi === @js($initialProvinsi)) {
+                                 return [...list, this.kabupatenKota];
+                             }
+                             return list;
+                         },
+                         onProvinsiChange() {
+                             const list = this.sulawesiMap[this.provinsi] || [];
+                             if (!list.includes(this.kabupatenKota)) {
+                                 this.kabupatenKota = '';
+                             }
+                         },
+                         handleLogoChange(event) {
+                             const file = event.target.files?.[0];
+                             if (!file) return;
+                             this.logoName = file.name;
+                             this.removeLogo = false;
+                             const reader = new FileReader();
+                             reader.onload = (e) => { this.logoPreview = e.target?.result || null; };
+                             reader.readAsDataURL(file);
+                         }
+                     }">
+                <h2 class="border-b border-slate-100 pb-4 text-base font-bold text-[#0B1F4B]">Identitas &amp; Detail Perusahaan</h2>
 
-                <form method="POST" action="{{ route('perusahaan.profil.update') }}" @submit="saving = true" class="mt-5 space-y-4">
+                <form method="POST"
+                      action="{{ route('perusahaan.profil.update') }}"
+                      enctype="multipart/form-data"
+                      @submit="saving = true"
+                      class="mt-5 space-y-5">
                     @csrf
                     @method('PUT')
+
+                    {{-- Foto / Logo Perusahaan --}}
+                    <div class="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4">
+                        <label class="block text-xs font-bold text-slate-700">
+                            {{ $perusahaan->isUmkm() ? 'Foto Usaha / Logo UMKM' : 'Foto / Logo Perusahaan' }}
+                        </label>
+                        <div class="mt-2.5 flex flex-wrap items-center gap-4">
+                            <template x-if="logoPreview && !removeLogo">
+                                <img :src="logoPreview" alt="Preview Logo Perusahaan"
+                                     class="size-16 shrink-0 rounded-xl border border-slate-200 bg-white object-cover">
+                            </template>
+                            <template x-if="!logoPreview || removeLogo">
+                                <div class="flex size-16 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-[#EFF6FF] text-[#1D63ED]">
+                                    <x-icon :name="$perusahaan->isUmkm() ? 'store' : 'building'" class="size-7" />
+                                </div>
+                            </template>
+
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input id="logo" name="logo" type="file"
+                                           accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                                           @change="handleLogoChange($event)"
+                                           class="sr-only">
+                                    <label for="logo" class="jt-btn-secondary cursor-pointer px-3.5 py-1.5 text-xs text-[#1D63ED]">
+                                        <x-icon name="upload" class="size-3.5" />
+                                        <span x-text="logoPreview && !removeLogo ? 'Ganti Foto / Logo' : 'Pilih Foto / Logo'">Pilih Foto / Logo</span>
+                                    </label>
+
+                                    @if ($logoUrl)
+                                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">
+                                            <input type="checkbox" name="hapus_logo" value="1" x-model="removeLogo"
+                                                   class="size-3.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500">
+                                            <span>Hapus Foto</span>
+                                        </label>
+                                    @endif
+                                </div>
+                                <p class="text-[11px] text-slate-500">Format JPG atau PNG, ukuran maksimal 2 MB.</p>
+                                <p x-show="logoName" x-cloak class="truncate text-xs font-semibold text-[#103080]" x-text="'File dipilih: ' + logoName"></p>
+                            </div>
+                        </div>
+                    </div>
 
                     <div>
                         <label for="nama_perusahaan" class="block text-xs font-bold text-slate-700">
@@ -90,8 +188,139 @@
 
                     <div>
                         <label for="alamat" class="block text-xs font-bold text-slate-700">Alamat Lengkap</label>
-                        <textarea id="alamat" name="alamat" rows="3" required
+                        <textarea id="alamat" name="alamat" rows="2" required
                                   class="jt-input mt-1.5">{{ old('alamat', $perusahaan->alamat) }}</textarea>
+                    </div>
+
+                    {{-- Detail Registrasi & Lokasi Sulawesi (Editable) --}}
+                    <div class="border-t border-slate-100 pt-5 space-y-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#0B1F4B]">Detail Registrasi &amp; Lokasi Sulawesi</h3>
+                            <p class="mt-0.5 text-xs text-slate-500">Perbarui data PIC/HRD, WhatsApp, wilayah operasional Sulawesi, legalitas usaha, tautan, dan deskripsi.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div class="min-w-0">
+                                <label for="nama_pic" class="block text-xs font-bold text-slate-700">
+                                    {{ $perusahaan->isUmkm() ? 'Nama Pemilik Usaha (Owner)' : 'Nama PIC / HRD' }}
+                                </label>
+                                <input id="nama_pic" name="nama_pic" type="text"
+                                       value="{{ old('nama_pic', $perusahaan->nama_pic) }}"
+                                       placeholder="Andi Pratama"
+                                       class="jt-input mt-1.5">
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="jabatan_pic" class="block text-xs font-bold text-slate-700">Jabatan PIC</label>
+                                <input id="jabatan_pic" name="jabatan_pic" type="text"
+                                       value="{{ old('jabatan_pic', $perusahaan->jabatan_pic) }}"
+                                       placeholder="HR Manager / Owner"
+                                       class="jt-input mt-1.5">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div class="min-w-0">
+                                <label for="no_whatsapp" class="block text-xs font-bold text-slate-700">WhatsApp Aktif</label>
+                                <input id="no_whatsapp" name="no_whatsapp" type="text"
+                                       value="{{ old('no_whatsapp', $perusahaan->no_whatsapp) }}"
+                                       placeholder="081241001122"
+                                       class="jt-input mt-1.5">
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="bentuk_badan_usaha" class="block text-xs font-bold text-slate-700">Bentuk Badan Usaha</label>
+                                <select id="bentuk_badan_usaha" name="bentuk_badan_usaha" class="jt-input mt-1.5">
+                                    <option value="">-- Pilih Bentuk Usaha --</option>
+                                    @foreach ($badanUsahaOptions as $badan)
+                                        <option value="{{ $badan }}" @selected($currentBadan === $badan)>{{ $badan }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div class="min-w-0">
+                                <label for="provinsi" class="block text-xs font-bold text-slate-700">Provinsi (Sulawesi)</label>
+                                <select id="provinsi" name="provinsi" x-model="provinsi" @change="onProvinsiChange()" class="jt-input mt-1.5">
+                                    <option value="">-- Pilih Provinsi --</option>
+                                    @foreach (array_keys($sulawesiMap) as $provName)
+                                        <option value="{{ $provName }}" @selected($initialProvinsi === $provName)>{{ $provName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="kabupaten_kota" class="block text-xs font-bold text-slate-700">Kabupaten / Kota</label>
+                                <select id="kabupaten_kota" name="kabupaten_kota" x-model="kabupatenKota" class="jt-input mt-1.5">
+                                    <option value="">-- Pilih Kabupaten / Kota --</option>
+                                    <template x-for="kab in availableKabupaten" :key="kab">
+                                        <option :value="kab" x-text="kab" :selected="kabupatenKota === kab"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div class="min-w-0">
+                                <label for="skala_perusahaan" class="block text-xs font-bold text-slate-700">Skala Usaha</label>
+                                <select id="skala_perusahaan" name="skala_perusahaan" class="jt-input mt-1.5">
+                                    <option value="">-- Pilih Skala --</option>
+                                    @foreach ($skalaOptions as $skala)
+                                        <option value="{{ $skala }}" @selected($currentSkala === $skala)>{{ $skala }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="nib" class="block text-xs font-bold text-slate-700">NIB (13 Digit)</label>
+                                <input id="nib" name="nib" type="text" maxlength="13"
+                                       value="{{ old('nib', $perusahaan->nib) }}"
+                                       placeholder="9120102345678"
+                                       class="jt-input mt-1.5">
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="npwp" class="block text-xs font-bold text-slate-700">NPWP (16 Digit)</label>
+                                <input id="npwp" name="npwp" type="text" maxlength="16"
+                                       value="{{ old('npwp', $perusahaan->npwp) }}"
+                                       placeholder="0123456789012345"
+                                       class="jt-input mt-1.5">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div class="min-w-0">
+                                <label for="website_url" class="block text-xs font-bold text-slate-700">Website Resmi</label>
+                                <input id="website_url" name="website_url" type="url"
+                                       value="{{ old('website_url', $perusahaan->website_url) }}"
+                                       placeholder="https://perusahaan.id"
+                                       class="jt-input mt-1.5">
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="media_sosial" class="block text-xs font-bold text-slate-700">Media Sosial</label>
+                                <input id="media_sosial" name="media_sosial" type="text"
+                                       value="{{ old('media_sosial', $perusahaan->media_sosial) }}"
+                                       placeholder="@akunusaha"
+                                       class="jt-input mt-1.5">
+                            </div>
+
+                            <div class="min-w-0">
+                                <label for="google_maps_url" class="block text-xs font-bold text-slate-700">Tautan Google Maps</label>
+                                <input id="google_maps_url" name="google_maps_url" type="url"
+                                       value="{{ old('google_maps_url', $perusahaan->google_maps_url) }}"
+                                       placeholder="https://maps.google.com/?q=..."
+                                       class="jt-input mt-1.5">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="deskripsi_perusahaan" class="block text-xs font-bold text-slate-700">Deskripsi Usaha</label>
+                            <textarea id="deskripsi_perusahaan" name="deskripsi_perusahaan" rows="3"
+                                      placeholder="Ceritakan bidang usaha, produk/layanan, dan budaya kerja perusahaan..."
+                                      class="jt-input mt-1.5">{{ old('deskripsi_perusahaan', $perusahaan->deskripsi_perusahaan) }}</textarea>
+                        </div>
                     </div>
 
                     <div class="flex justify-end border-t border-slate-100 pt-4">
@@ -102,85 +331,6 @@
                     </div>
                 </form>
             </section>
-
-            {{-- Ringkasan Data Registrasi Sulawesi & PIC --}}
-            @if ($perusahaan->nama_pic || $perusahaan->provinsi || $perusahaan->nib || $perusahaan->deskripsi_perusahaan)
-                <section class="jt-card min-w-0 p-6">
-                    <h2 class="border-b border-slate-100 pb-4 text-base font-bold text-[#0B1F4B]">Detail Registrasi &amp; Lokasi Sulawesi</h2>
-                    <dl class="mt-4 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-                        @if ($perusahaan->nama_pic)
-                            <div class="min-w-0">
-                                <dt class="font-semibold text-slate-500">{{ $perusahaan->isUmkm() ? 'Pemilik Usaha (Owner)' : 'PIC / HRD' }}</dt>
-                                <dd class="mt-0.5 font-bold text-[#0B1F4B]">
-                                    {{ $perusahaan->nama_pic }}
-                                    @if ($perusahaan->jabatan_pic)
-                                        <span class="font-normal text-slate-600">({{ $perusahaan->jabatan_pic }})</span>
-                                    @endif
-                                </dd>
-                            </div>
-                        @endif
-
-                        @if ($perusahaan->no_whatsapp)
-                            <div class="min-w-0">
-                                <dt class="font-semibold text-slate-500">WhatsApp Aktif</dt>
-                                <dd class="mt-0.5 font-bold text-[#0B1F4B]">{{ $perusahaan->no_whatsapp }}</dd>
-                            </div>
-                        @endif
-
-                        @if ($perusahaan->provinsi || $perusahaan->kabupaten_kota)
-                            <div class="min-w-0">
-                                <dt class="font-semibold text-slate-500">Wilayah Sulawesi</dt>
-                                <dd class="mt-0.5 font-bold text-[#0B1F4B]">
-                                    {{ collect([$perusahaan->kabupaten_kota, $perusahaan->provinsi])->filter()->implode(', ') }}
-                                </dd>
-                            </div>
-                        @endif
-
-                        @if ($perusahaan->bentuk_badan_usaha || $perusahaan->skala_perusahaan)
-                            <div class="min-w-0">
-                                <dt class="font-semibold text-slate-500">Bentuk &amp; Skala Usaha</dt>
-                                <dd class="mt-0.5 font-bold text-[#0B1F4B]">
-                                    {{ collect([$perusahaan->bentuk_badan_usaha, $perusahaan->skala_perusahaan])->filter()->implode(' • ') }}
-                                </dd>
-                            </div>
-                        @endif
-
-                        @if ($perusahaan->nib || $perusahaan->npwp)
-                            <div class="min-w-0">
-                                <dt class="font-semibold text-slate-500">NIB / NPWP</dt>
-                                <dd class="mt-0.5 font-bold text-[#0B1F4B]">
-                                    {{ $perusahaan->nib ? 'NIB '.$perusahaan->nib : 'NIB belum diisi' }}
-                                    @if ($perusahaan->npwp)
-                                        &bull; NPWP {{ $perusahaan->npwp }}
-                                    @endif
-                                </dd>
-                            </div>
-                        @endif
-
-                        @if ($perusahaan->website_url || $perusahaan->media_sosial || $perusahaan->google_maps_url)
-                            <div class="min-w-0 space-y-1">
-                                <dt class="font-semibold text-slate-500">Tautan Usaha</dt>
-                                @if ($perusahaan->website_url)
-                                    <dd><a href="{{ $perusahaan->website_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-bold text-[#1D63ED] hover:underline"><x-icon name="globe" class="size-3.5" /><span>Website Resmi</span></a></dd>
-                                @endif
-                                @if ($perusahaan->media_sosial)
-                                    <dd class="font-bold text-[#0B1F4B]">Sosial Media: {{ $perusahaan->media_sosial }}</dd>
-                                @endif
-                                @if ($perusahaan->google_maps_url)
-                                    <dd><a href="{{ $perusahaan->google_maps_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-bold text-[#1D63ED] hover:underline"><x-icon name="map-pin" class="size-3.5" /><span>Lihat Titik Google Maps</span></a></dd>
-                                @endif
-                            </div>
-                        @endif
-
-                        @if ($perusahaan->deskripsi_perusahaan)
-                            <div class="min-w-0 sm:col-span-2">
-                                <dt class="font-semibold text-slate-500">Deskripsi Usaha</dt>
-                                <dd class="mt-1 whitespace-pre-line leading-relaxed text-slate-700">{{ $perusahaan->deskripsi_perusahaan }}</dd>
-                            </div>
-                        @endif
-                    </dl>
-                </section>
-            @endif
         </div>
 
         {{-- Kolom Kanan: Dokumen Legalitas Privat --}}

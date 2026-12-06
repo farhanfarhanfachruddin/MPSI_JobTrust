@@ -6,12 +6,12 @@ use App\Models\Cv;
 use App\Models\DokumenPerusahaan;
 use App\Models\Lamaran;
 use App\Models\LaporanPengaduan;
-use App\Models\LogSistem;
 use App\Models\Lowongan;
 use App\Models\Notifikasi;
 use App\Models\PencariKerja;
 use App\Models\Perusahaan;
 use App\Models\User;
+use App\Services\JobVerificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +33,7 @@ class Phase2CoreWorkflowTest extends TestCase
         [$verifiedUser, $verifiedCompany] = $this->createPerusahaan('Terverifikasi', withLegalitas: true);
         [$unverifiedUser] = $this->createPerusahaan('Menunggu', withLegalitas: false);
 
-        // 1. Perusahaan terverifikasi + legalitas lengkap + konten bersih => Terpublikasi
+        // 1. Pembuatan lowongan baru melalui controller berstatus Menunggu & masuk Antrean Tinjau Admin
         $cleanResponse = $this->actingAs($verifiedUser)->postJson('/perusahaan/lowongan', [
             'judul' => 'Backend Engineer (Go)',
             'deskripsi' => 'Membangun layanan microservices berbasis Go dan PostgreSQL dengan standar keamanan tinggi.',
@@ -49,6 +49,17 @@ class Phase2CoreWorkflowTest extends TestCase
         $cleanId = $cleanResponse->json('data.id');
         $this->assertDatabaseHas('lowongans', [
             'id' => $cleanId,
+            'status' => 'Menunggu',
+        ]);
+        $this->assertTrue(
+            Notifikasi::query()->where('user_id', $admin->id)->where('tipe', 'verifikasi')->exists(),
+        );
+
+        // JobVerificationService tetap bekerja saat dipanggil langsung
+        $cleanLowongan = Lowongan::query()->findOrFail($cleanId);
+        app(JobVerificationService::class)->verifyAutomatically($cleanLowongan);
+        $this->assertDatabaseHas('lowongans', [
+            'id' => $cleanId,
             'status' => 'Terpublikasi',
         ]);
         $this->assertDatabaseHas('verifikasi_lowongans', [
@@ -57,7 +68,7 @@ class Phase2CoreWorkflowTest extends TestCase
             'hasil' => 'Terpublikasi',
         ]);
 
-        // 2. Perusahaan belum terverifikasi => Ditinjau Admin
+        // 2. Perusahaan belum terverifikasi => Menunggu di DB, dan JobVerificationService mengarahkan ke Ditinjau Admin
         $unverifiedResponse = $this->actingAs($unverifiedUser)->postJson('/perusahaan/lowongan', [
             'judul' => 'Staff Operasional',
             'deskripsi' => 'Mengelola administrasi operasional harian dan pelaporan rutin perusahaan secara teratur.',
@@ -73,10 +84,15 @@ class Phase2CoreWorkflowTest extends TestCase
         $unverifiedJobId = $unverifiedResponse->json('data.id');
         $this->assertDatabaseHas('lowongans', [
             'id' => $unverifiedJobId,
+            'status' => 'Menunggu',
+        ]);
+        app(JobVerificationService::class)->verifyAutomatically(Lowongan::query()->findOrFail($unverifiedJobId));
+        $this->assertDatabaseHas('lowongans', [
+            'id' => $unverifiedJobId,
             'status' => 'Ditinjau Admin',
         ]);
 
-        // 3. Perusahaan terverifikasi tetapi mengandung kata mencurigakan "biaya administrasi" => Ditinjau Admin
+        // 3. Perusahaan terverifikasi tetapi mengandung kata mencurigakan "biaya administrasi" => Ditinjau Admin saat verifikasi otomatis
         $suspiciousResponse = $this->actingAs($verifiedUser)->postJson('/perusahaan/lowongan', [
             'judul' => 'Admin Rekrutmen Cepat',
             'deskripsi' => 'Pelamar wajib membayar biaya administrasi di awal proses seleksi sebelum jadwal wawancara.',
@@ -92,11 +108,13 @@ class Phase2CoreWorkflowTest extends TestCase
         $suspiciousJobId = $suspiciousResponse->json('data.id');
         $this->assertDatabaseHas('lowongans', [
             'id' => $suspiciousJobId,
+            'status' => 'Menunggu',
+        ]);
+        app(JobVerificationService::class)->verifyAutomatically(Lowongan::query()->findOrFail($suspiciousJobId));
+        $this->assertDatabaseHas('lowongans', [
+            'id' => $suspiciousJobId,
             'status' => 'Ditinjau Admin',
         ]);
-        $this->assertTrue(
-            Notifikasi::query()->where('user_id', $admin->id)->where('tipe', 'verifikasi')->exists(),
-        );
 
         // 4. Admin meninjau manual: setujui lowongan unverified menjadi Terpublikasi, tolak lowongan mencurigakan
         $this->actingAs($admin)->patchJson("/admin/lowongan/{$unverifiedJobId}/tinjau", [
@@ -177,7 +195,7 @@ class Phase2CoreWorkflowTest extends TestCase
         $this->actingAs($companyBUser)->patchJson("/perusahaan/lowongan/{$draftId}/tutup")
             ->assertForbidden();
 
-        // Pemilik bisa submit dari Draft => Terpublikasi lalu tampil di GET /lowongan dengan filter
+        // Pemilik submit dari Draft => status Menunggu dan membutuhkan verifikasi Admin untuk Terpublikasi
         $this->actingAs($companyAUser)->putJson("/perusahaan/lowongan/{$draftId}", [
             'judul' => 'DevOps Engineer Published',
             'deskripsi' => 'Mengelola infrastruktur container Docker, Kubernetes, dan otomasi deployment produksi.',
@@ -187,6 +205,16 @@ class Phase2CoreWorkflowTest extends TestCase
             'min_pengalaman_tahun' => 2,
             'skill_wajib' => ['Docker', 'Linux'],
             'simpan_draft' => false,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('lowongans', [
+            'id' => $draftId,
+            'status' => 'Menunggu',
+        ]);
+
+        // Admin memverifikasi agar lowongan menjadi Terpublikasi
+        $this->actingAs($admin)->patchJson("/admin/lowongan/{$draftId}/tinjau", [
+            'hasil' => 'Terpublikasi',
         ])->assertOk();
 
         $this->assertDatabaseHas('lowongans', [
@@ -222,6 +250,7 @@ class Phase2CoreWorkflowTest extends TestCase
             'batas_skor_minimal' => 75,
         ]);
         $lowonganId = $jobResponse->json('data.id');
+        Lowongan::query()->whereKey($lowonganId)->update(['status' => 'Terpublikasi']);
 
         [$qualifiedUser] = $this->createPelamar([
             'nama_lengkap' => 'Budi Santoso',
@@ -325,6 +354,7 @@ class Phase2CoreWorkflowTest extends TestCase
             'batas_skor_minimal' => 75,
         ]);
         $lowonganId = $jobResp->json('data.id');
+        Lowongan::query()->whereKey($lowonganId)->update(['status' => 'Terpublikasi']);
 
         // Kandidat 1: skor 100 (Lolos Screening)
         [$pelamar1User] = $this->createPelamar([
@@ -432,6 +462,7 @@ class Phase2CoreWorkflowTest extends TestCase
             'batas_skor_minimal' => 75,
         ]);
         $lowonganId = $jobResp->json('data.id');
+        Lowongan::query()->whereKey($lowonganId)->update(['status' => 'Terpublikasi']);
 
         // Pelamar A: Lolos Screening
         [$pelamarLolosUser] = $this->createPelamar([

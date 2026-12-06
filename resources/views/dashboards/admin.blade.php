@@ -106,17 +106,17 @@
                     <div class="min-w-0">
                         <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#103080]">
                             <x-icon name="clipboard-check" class="size-4" />
-                            <span>Verifikasi Manual</span>
+                            <span>Moderasi &amp; Status</span>
                         </span>
-                        <h3 class="mt-1.5 text-base font-bold text-[#0B1F4B]">Tinjau Lowongan</h3>
+                        <h3 class="mt-1.5 text-base font-bold text-[#0B1F4B]">Kelola Lowongan</h3>
                     </div>
                     <span class="shrink-0 rounded-xl border border-blue-200 bg-[#EFF6FF] px-3 py-1 text-xl font-bold text-[#103080]">{{ $kpi['antrean_lowongan'] }}</span>
                 </div>
                 <p class="mt-2.5 text-xs leading-relaxed text-slate-600">
-                    {{ $kpi['antrean_lowongan'] }} lowongan menunggu atau gagal verifikasi otomatis dan membutuhkan pemeriksaan manual Admin.
+                    {{ $kpi['antrean_lowongan'] }} lowongan menunggu verifikasi. Kelola seluruh lowongan terpublikasi, ubah status, atau hapus lowongan perusahaan.
                 </p>
                 <a href="{{ route('admin.verifikasi-lowongan.index') }}" class="jt-btn-primary mt-4 w-full py-2.5 text-xs">
-                    <span>Buka Antrean Lowongan</span>
+                    <span>Buka Kelola Lowongan</span>
                     <x-icon name="arrow-right" class="size-4" />
                 </a>
             </section>

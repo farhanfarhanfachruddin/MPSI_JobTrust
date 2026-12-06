@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cv;
 use App\Models\DokumenPerusahaan;
 use App\Models\Perusahaan;
+use App\Models\User;
 use App\Services\PrivateFileService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -33,5 +34,14 @@ class PrivateFileController extends Controller
         }
 
         return Storage::disk('public')->response($perusahaan->logo_path);
+    }
+
+    public function showAvatar(User $user): StreamedResponse
+    {
+        if (empty($user->foto_profil_path) || ! Storage::disk('public')->exists($user->foto_profil_path)) {
+            abort(404, 'Foto profil tidak ditemukan.');
+        }
+
+        return Storage::disk('public')->response($user->foto_profil_path);
     }
 }

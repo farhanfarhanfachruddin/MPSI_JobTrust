@@ -17,6 +17,7 @@ class Lamaran extends Model
      */
     protected $fillable = [
         'lowongan_id',
+        'lowongan_revisi_ke',
         'pencari_kerja_id',
         'cv_id',
         'surat_pengantar',
@@ -31,6 +32,7 @@ class Lamaran extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'lowongan_revisi_ke' => 'integer',
         'tanggal_lamar' => 'datetime',
         'skor_kecocokan' => 'float',
     ];

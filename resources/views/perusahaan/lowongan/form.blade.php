@@ -18,6 +18,26 @@
     $initialFreshGrad = (bool) old('terbuka_fresh_graduate', $isEdit ? $lowongan->terbuka_fresh_graduate : false);
     $logoUrl = $company?->logoUrl();
 
+    $initialJamKerjaRaw = trim((string) old('jam_kerja', $isEdit ? ($lowongan->jam_kerja ?? '') : ''));
+    $defaultHariMulai = 'Senin';
+    $defaultHariSelesai = 'Jumat';
+    $defaultJamMulai = '08:00';
+    $defaultJamSelesai = '17:00';
+    $defaultZonaWaktu = 'WITA';
+    $hasCustomLegacyJamKerja = false;
+
+    if ($initialJamKerjaRaw !== '') {
+        if (preg_match('/^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu)(?:\s*-\s*(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu))?,\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})\s*(WIB|WITA|WIT)$/i', $initialJamKerjaRaw, $jamMatch)) {
+            $defaultHariMulai = ucfirst(strtolower($jamMatch[1]));
+            $defaultHariSelesai = ! empty($jamMatch[2]) ? ucfirst(strtolower($jamMatch[2])) : $defaultHariMulai;
+            $defaultJamMulai = $jamMatch[3];
+            $defaultJamSelesai = $jamMatch[4];
+            $defaultZonaWaktu = strtoupper($jamMatch[5]);
+        } else {
+            $hasCustomLegacyJamKerja = true;
+        }
+    }
+
     $stepFields = [
         2 => ['judul', 'jumlah_kebutuhan', 'deskripsi', 'tanggung_jawab'],
         3 => ['gaji_min', 'gaji_max', 'tunjangan_fasilitas', 'lokasi_kerja', 'sistem_kerja', 'jenis_kerja', 'jam_kerja', 'masa_kontrak'],
@@ -67,6 +87,25 @@
               minScore: {{ $initialScore }},
               jenisKerja: @js($initialJenisKerja),
               freshGrad: @js($initialFreshGrad),
+              hariMulai: @js($defaultHariMulai),
+              hariSelesai: @js($defaultHariSelesai),
+              jamMulai: @js($defaultJamMulai),
+              jamSelesai: @js($defaultJamSelesai),
+              zonaWaktu: @js($defaultZonaWaktu),
+              jamKerjaTouched: @js(! $hasCustomLegacyJamKerja),
+              legacyJamKerja: @js($initialJamKerjaRaw),
+              get computedJamKerja() {
+                  if (!this.jamKerjaTouched && this.legacyJamKerja) {
+                      return this.legacyJamKerja;
+                  }
+                  if (!this.hariMulai || !this.hariSelesai || !this.jamMulai || !this.jamSelesai || !this.zonaWaktu) {
+                      return '';
+                  }
+                  const hariLabel = this.hariMulai === this.hariSelesai
+                      ? this.hariMulai
+                      : `${this.hariMulai} - ${this.hariSelesai}`;
+                  return `${hariLabel}, ${this.jamMulai} - ${this.jamSelesai} ${this.zonaWaktu}`;
+              },
               judulSummary: @js((string) old('judul', $isEdit ? $lowongan->judul : '')),
               jumlahSummary: @js((string) old('jumlah_kebutuhan', $isEdit ? ($lowongan->jumlah_kebutuhan ?? 1) : 1)),
               lokasiSummary: @js((string) old('lokasi_kerja', $isEdit ? $lowongan->lokasi_kerja : ($company?->kabupaten_kota ? $company->kabupaten_kota.', '.$company->provinsi : ''))),
@@ -151,8 +190,14 @@
                       if (!this.valOf('jenis_kerja')) {
                           return this.fail('Jenis pekerjaan wajib dipilih.', 'jenis_kerja');
                       }
-                      if (!this.valOf('jam_kerja')) {
-                          return this.fail('Jam kerja wajib diisi agar pelamar mengetahui jadwal kerja.', 'jam_kerja');
+                      if (!this.jamMulai) {
+                          return this.fail('Jam mulai kerja wajib dipilih.', 'jam_kerja_mulai');
+                      }
+                      if (!this.jamSelesai) {
+                          return this.fail('Jam selesai kerja wajib dipilih.', 'jam_kerja_selesai');
+                      }
+                      if (!this.computedJamKerja) {
+                          return this.fail('Jam kerja wajib dipilih agar pelamar mengetahui jadwal kerja.', 'jam_kerja_hari_mulai');
                       }
                   }
 
@@ -503,8 +548,8 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div class="min-w-0">
+                        <div class="space-y-4">
+                            <div class="min-w-0 md:max-w-sm">
                                 <label for="jenis_kerja" class="flex items-center justify-between text-xs font-bold text-slate-700">
                                     <span>Jenis Pekerjaan</span>
                                     <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
@@ -516,15 +561,61 @@
                                 </select>
                             </div>
 
-                            <div class="min-w-0">
-                                <label for="jam_kerja" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Jam Kerja</span>
+                            <div class="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-slate-700">Jam Kerja</span>
                                     <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <input id="jam_kerja" name="jam_kerja" type="text"
-                                       value="{{ old('jam_kerja', $isEdit ? $lowongan->jam_kerja : '') }}"
-                                       placeholder="Senin - Jumat, 08:00 - 17:00 WITA"
-                                       class="jt-input mt-1.5">
+                                </div>
+                                <input id="jam_kerja" name="jam_kerja" type="hidden" :value="computedJamKerja">
+
+                                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                    <div class="min-w-0">
+                                        <label for="jam_kerja_hari_mulai" class="block text-[11px] font-semibold text-slate-500">Hari Mulai</label>
+                                        <select id="jam_kerja_hari_mulai" x-model="hariMulai" @change="jamKerjaTouched = true" class="jt-input mt-1 bg-white">
+                                            @foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $hari)
+                                                <option value="{{ $hari }}">{{ $hari }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <label for="jam_kerja_hari_selesai" class="block text-[11px] font-semibold text-slate-500">Hari Selesai</label>
+                                        <select id="jam_kerja_hari_selesai" x-model="hariSelesai" @change="jamKerjaTouched = true" class="jt-input mt-1 bg-white">
+                                            @foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $hari)
+                                                <option value="{{ $hari }}">{{ $hari }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <label for="jam_kerja_mulai" class="block text-[11px] font-semibold text-slate-500">Jam Mulai</label>
+                                        <input id="jam_kerja_mulai" type="time" x-model="jamMulai" @input="jamKerjaTouched = true" @change="jamKerjaTouched = true"
+                                               class="jt-input mt-1 bg-white">
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <label for="jam_kerja_selesai" class="block text-[11px] font-semibold text-slate-500">Jam Selesai</label>
+                                        <input id="jam_kerja_selesai" type="time" x-model="jamSelesai" @input="jamKerjaTouched = true" @change="jamKerjaTouched = true"
+                                               class="jt-input mt-1 bg-white">
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <label for="jam_kerja_zona" class="block text-[11px] font-semibold text-slate-500">Zona Waktu</label>
+                                        <select id="jam_kerja_zona" x-model="zonaWaktu" @change="jamKerjaTouched = true" class="jt-input mt-1 bg-white">
+                                            @foreach (['WITA', 'WIB', 'WIT'] as $zona)
+                                                <option value="{{ $zona }}">{{ $zona }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                                    <span class="font-semibold text-slate-500">Pratinjau Jadwal:</span>
+                                    <span class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-bold text-[#0B1F4B]">
+                                        <x-icon name="clock" class="size-3.5 text-[#1D63ED]" />
+                                        <span x-text="computedJamKerja || '-'">{{ $initialJamKerjaRaw ?: 'Senin - Jumat, 08:00 - 17:00 WITA' }}</span>
+                                    </span>
+                                </div>
                             </div>
                         </div>
 

@@ -21,7 +21,7 @@ class StoreCvRequest extends FormRequest
                 'required',
                 'file',
                 'mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'max:5120',
+                'max:20480',
             ],
             'ringkasan_teks' => ['nullable', 'string', 'max:5000'],
         ];
@@ -35,7 +35,7 @@ class StoreCvRequest extends FormRequest
         return [
             'file.required' => 'Berkas CV wajib diunggah.',
             'file.mimetypes' => 'Format berkas CV hanya mendukung PDF atau DOCX.',
-            'file.max' => 'Ukuran berkas CV maksimal 5 MB.',
+            'file.max' => 'Ukuran berkas CV maksimal 20 MB.',
         ];
     }
 }

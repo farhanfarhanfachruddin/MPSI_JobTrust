@@ -30,16 +30,18 @@ class AuthController extends Controller
     public function login(LoginRequest $request): RedirectResponse
     {
         $credentials = $request->validated();
+        $loginIdentifier = trim((string) $credentials['email']);
 
         $user = User::query()
-            ->where('email', $credentials['email'])
+            ->where('email', $loginIdentifier)
+            ->orWhere('username', $loginIdentifier)
             ->first();
 
         if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
             return back()
                 ->withInput($request->only('email', 'remember'))
                 ->withErrors([
-                    'email' => 'Email atau kata sandi tidak sesuai.',
+                    'email' => 'Email/username atau kata sandi tidak sesuai.',
                 ]);
         }
 
@@ -60,7 +62,7 @@ class AuthController extends Controller
     public function showRegisterForm(): View
     {
         return view('auth.register', [
-            'sulawesiProvinsi' => config('sulawesi.provinsi', []),
+            'ajatapparengMap' => config('sulawesi.ajatappareng', []),
         ]);
     }
 
@@ -110,7 +112,7 @@ class AuthController extends Controller
                         'bentuk_badan_usaha' => $tipeUsaha === Perusahaan::TIPE_PERUSAHAAN
                             ? ($validated['bentuk_badan_usaha'] ?? null)
                             : 'Usaha Perorangan / UMKM',
-                        'nib' => $validated['nib'] ?: null,
+                        'nib' => ($validated['nib'] ?? null) ?: null,
                         'npwp' => $tipeUsaha === Perusahaan::TIPE_PERUSAHAAN
                             ? ($validated['npwp'] ?? null)
                             : null,

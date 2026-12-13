@@ -441,13 +441,13 @@ class Phase1FoundationTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseCount('users', 9);
-        $this->assertDatabaseCount('perusahaans', 4);
-        $this->assertDatabaseCount('dokumen_perusahaans', 8);
+        $this->assertDatabaseCount('users', 29);
+        $this->assertDatabaseCount('perusahaans', 24);
+        $this->assertDatabaseCount('dokumen_perusahaans', 28);
         $this->assertDatabaseCount('pencari_kerjas', 4);
         $this->assertDatabaseCount('cvs', 3);
-        $this->assertDatabaseCount('lowongans', 4);
-        $this->assertDatabaseCount('kriteria_lowongans', 4);
+        $this->assertDatabaseCount('lowongans', 26);
+        $this->assertDatabaseCount('kriteria_lowongans', 26);
         $this->assertDatabaseCount('lamarans', 3);
         $this->assertDatabaseCount('laporan_pengaduans', 1);
 
@@ -463,9 +463,16 @@ class Phase1FoundationTest extends TestCase
 
         $this->assertDatabaseHas('users', [
             'email' => 'admin@jobtrust.id',
+            'username' => 'admin123',
             'role' => User::ROLE_ADMIN,
             'aktif' => true,
         ]);
+
+        $this->post('/masuk', [
+            'email' => 'admin123',
+            'password' => 'password',
+        ])->assertRedirect('/admin/dashboard');
+        $this->post('/keluar');
         $this->assertDatabaseHas('users', [
             'email' => 'nonaktif@email.com',
             'aktif' => false,

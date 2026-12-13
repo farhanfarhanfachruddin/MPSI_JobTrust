@@ -93,6 +93,22 @@ class LamaranController extends Controller
             return $this->errorResponse($request, 'Lowongan tidak tersedia atau telah melewati batas waktu.', 422);
         }
 
+        $lowongan->loadMissing('kriteria');
+        $pelamarEdu = (string) ($pelamar->pendidikan_terakhir ?? '');
+        $minEdu = (string) ($lowongan->kriteria?->min_pendidikan ?? '');
+        $minEduLevel = AutoScreeningService::EDUCATION_LEVELS[$minEdu] ?? 0;
+
+        if (
+            in_array($pelamarEdu, ['SD', 'SMP'], true)
+            && $minEduLevel >= AutoScreeningService::EDUCATION_LEVELS['SMA/SMK']
+        ) {
+            return $this->errorResponse(
+                $request,
+                "Pendidikan terakhir Anda ({$pelamarEdu}) tidak memenuhi syarat minimal pendidikan ({$minEdu}) untuk mendaftar pada lowongan ini.",
+                422,
+            );
+        }
+
         $existingLamaran = Lamaran::query()
             ->where('lowongan_id', $lowongan->id)
             ->where('pencari_kerja_id', $pelamar->id)

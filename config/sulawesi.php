@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'ajatappareng' => [
+        'Kota Parepare' => 'Kota Parepare',
+        'Kab. Pinrang' => 'Kabupaten Pinrang',
+        'Kab. Sidenreng Rappang' => 'Kabupaten Sidenreng Rappang (Sidrap)',
+        'Kab. Barru' => 'Kabupaten Barru',
+        'Kab. Soppeng' => 'Kabupaten Soppeng',
+        'Kab. Enrekang' => 'Kabupaten Enrekang',
+    ],
+
     'provinsi' => [
         'Sulawesi Selatan' => [
             'Kota Makassar',

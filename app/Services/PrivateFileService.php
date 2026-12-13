@@ -19,6 +19,8 @@ class PrivateFileService
 {
     public const MAX_FILE_SIZE_BYTES = 5242880; // 5 MB (5120 KB)
 
+    public const MAX_CV_SIZE_BYTES = 20971520; // 20 MB (20480 KB)
+
     public const MAX_LOGO_SIZE_BYTES = 2097152; // 2 MB (2048 KB)
 
     /**
@@ -72,7 +74,14 @@ class PrivateFileService
 
     public function storeCv(PencariKerja $pelamar, UploadedFile $file, ?string $ringkasanTeks = null): Cv
     {
-        $mime = $this->resolveAndValidateFile($file, self::ALLOWED_CV_MIMES, 'file', 'Format CV wajib PDF atau DOCX.');
+        $mime = $this->resolveAndValidateFile(
+            $file,
+            self::ALLOWED_CV_MIMES,
+            'file',
+            'Format CV wajib PDF atau DOCX.',
+            self::MAX_CV_SIZE_BYTES,
+            'Ukuran berkas CV maksimal adalah 20 MB.',
+        );
         $extension = self::ALLOWED_CV_MIMES[$mime];
         $storedName = Str::uuid()->toString().'.'.$extension;
         $storedPath = Storage::disk('local')->putFileAs('cv', $file, $storedName);

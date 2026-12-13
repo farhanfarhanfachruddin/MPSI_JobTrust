@@ -29,7 +29,8 @@ class DatabaseSeeder extends Seeder
             ['email' => 'admin@jobtrust.id'],
             [
                 'name' => 'Admin JobTrust',
-                'password' => $password,
+                'username' => 'admin123',
+                'password' => Hash::make('password'),
                 'role' => User::ROLE_ADMIN,
                 'aktif' => true,
                 'email_verified_at' => now(),
@@ -659,6 +660,11 @@ class DatabaseSeeder extends Seeder
                 'created_at' => now()->subHours(6),
             ],
         );
+
+        $this->call([
+            ParepareCompaniesSeeder::class,
+            PinrangCompaniesSeeder::class,
+        ]);
     }
 
     private function seedPrivateLegalitas(

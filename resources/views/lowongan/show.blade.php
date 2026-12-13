@@ -130,11 +130,21 @@
                         <div class="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ $lowongan->deskripsi }}</div>
                     </div>
 
-                    {{-- Item 5: Tanggung Jawab Pekerjaan --}}
-                    @if ($lowongan->tanggung_jawab)
+                    {{-- Item 5: Tanggung Jawab / Jobdesk Pekerjaan --}}
+                    @php
+                        $jobdesks = $lowongan->jobdeskList();
+                    @endphp
+                    @if (! empty($jobdesks))
                         <div class="mt-6 border-t border-slate-100 pt-5">
-                            <h3 class="text-base font-bold text-[#0B1F4B]">Tanggung Jawab Pekerjaan</h3>
-                            <div class="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ $lowongan->tanggung_jawab }}</div>
+                            <h3 class="text-base font-bold text-[#0B1F4B]">Tanggung Jawab &amp; Jobdesk Pekerjaan</h3>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                @foreach ($jobdesks as $jobdesk)
+                                    <span class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-[#EFF6FF] px-3 py-1.5 text-xs font-semibold text-[#0B1F4B]">
+                                        <x-icon name="check-circle" class="size-3.5 shrink-0 text-[#0060D0]" />
+                                        <span>{{ $jobdesk }}</span>
+                                    </span>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
 
@@ -331,15 +341,26 @@
                                 @endif
                             </div>
 
-                            <div class="flex items-center justify-between gap-3 py-3 last:pb-0">
-                                <div>
-                                    <p class="font-bold text-slate-800">Batas skor minimum</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">Ambang lolos auto-screening</p>
+                            @auth
+                                <div class="flex items-center justify-between gap-3 py-3 last:pb-0">
+                                    <div>
+                                        <p class="font-bold text-slate-800">Batas skor minimum</p>
+                                        <p class="mt-0.5 text-xs text-slate-500">Ambang lolos auto-screening</p>
+                                    </div>
+                                    <span class="text-base font-bold text-[#1D63ED]">Skor Min. {{ (int) round($lowongan->kriteria->batas_skor_minimal) }}%</span>
                                 </div>
-                                <span class="text-base font-bold text-[#1D63ED]">{{ (int) round($lowongan->kriteria->batas_skor_minimal) }}%</span>
-                            </div>
+                            @endauth
                         </div>
                     @endif
+
+                    @php
+                        $pelamarEdu = (string) ($pelamar?->pendidikan_terakhir ?? '');
+                        $minEdu = (string) ($lowongan->kriteria?->min_pendidikan ?? '');
+                        $minEduLevel = \App\Services\AutoScreeningService::EDUCATION_LEVELS[$minEdu] ?? 0;
+                        $blockedByLowEdu = $isPelamar
+                            && in_array($pelamarEdu, ['SD', 'SMP'], true)
+                            && $minEduLevel >= \App\Services\AutoScreeningService::EDUCATION_LEVELS['SMA/SMK'];
+                    @endphp
 
                     <div class="mt-6 space-y-2.5">
                         @if ($isPelamar)
@@ -364,10 +385,16 @@
                                 @endif
 
                                 @if ($lowongan->status === 'Terpublikasi')
-                                    <button type="button" @click="openApplyModal = true" class="jt-btn-primary w-full py-3">
-                                        <x-icon name="send" class="size-4" />
-                                        <span>{{ $canReapplyNow ? 'Lamar Sekarang (Lamaran Ulang)' : 'Lamar Sekarang' }}</span>
-                                    </button>
+                                    @if ($blockedByLowEdu)
+                                        <div class="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-center text-xs font-semibold text-rose-700">
+                                            Tidak dapat mendaftar: Pendidikan terakhir Anda ({{ $pelamarEdu }}) tidak memenuhi syarat minimal ({{ $minEdu }}).
+                                        </div>
+                                    @else
+                                        <button type="button" @click="openApplyModal = true" class="jt-btn-primary w-full py-3">
+                                            <x-icon name="send" class="size-4" />
+                                            <span>{{ $canReapplyNow ? 'Lamar Sekarang (Lamaran Ulang)' : 'Lamar Sekarang' }}</span>
+                                        </button>
+                                    @endif
                                 @endif
                             @endif
 
@@ -391,7 +418,7 @@
         </div>
 
         {{-- Modal Kirim Lamaran (Teleport ke body agar bebas stacking context) --}}
-        @if ($isPelamar && (! $existingLamaran || $canReapplyNow) && $lowongan->status === 'Terpublikasi')
+        @if ($isPelamar && (! $existingLamaran || $canReapplyNow) && $lowongan->status === 'Terpublikasi' && ! $blockedByLowEdu)
             <template x-teleport="body">
                 <div x-show="openApplyModal" x-cloak
                      x-transition:enter="transition ease-out duration-200"

@@ -94,6 +94,34 @@
     .jt-table-row {
         @apply transition-colors duration-150 hover:bg-slate-50/90;
     }
+
+    .jt-jobdesk-chip {
+        @apply inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all duration-150 select-none;
+    }
+
+    .jt-jobdesk-chip--idle {
+        background-color: #FFFFFF;
+        color: #1E293B;
+        border-color: #CBD5E1;
+    }
+
+    .jt-jobdesk-chip--idle:hover {
+        background-color: #EFF6FF;
+        border-color: #0060D0;
+        color: #0A2463;
+    }
+
+    .jt-jobdesk-chip--active {
+        background-color: #0060D0;
+        color: #FFFFFF;
+        border-color: #0060D0;
+        box-shadow: 0 1px 2px 0 rgb(0 96 208 / 0.18);
+    }
+
+    .jt-jobdesk-chip--active:hover {
+        background-color: #004DB3;
+        border-color: #004DB3;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

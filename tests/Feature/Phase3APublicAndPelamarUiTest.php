@@ -60,13 +60,13 @@ class Phase3APublicAndPelamarUiTest extends TestCase
             ->assertSee('Pencari Kerja')
             ->assertSee('Perusahaan');
 
-        // 3. Cari Lowongan (GET /lowongan) dengan filter
+        // 3. Cari Lowongan (GET /lowongan) dengan filter sebagai guest (tanpa Skor Min.)
         $this->get('/lowongan?q=Backend&lokasi=Jakarta&min_pendidikan=S1')
             ->assertOk()
             ->assertSee('Backend Engineer (Go)')
             ->assertSee('Min. S1')
             ->assertSee('PostgreSQL')
-            ->assertSee('Skor Min. 75%')
+            ->assertDontSee('Skor Min.')
             ->assertDontSee('Rahasia Draft Internal');
 
         // 4. Detail Lowongan (GET /lowongan/{lowongan}) untuk guest

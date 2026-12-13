@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Perusahaan;
 
-use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,6 +25,21 @@ class UpdateProfilPerusahaanRequest extends FormRequest
                 $this->merge([$numField => $cleaned]);
             }
         }
+
+        if ($this->filled('kabupaten_kota')) {
+            $rawCity = trim((string) $this->input('kabupaten_kota'));
+            $cityAliases = [
+                'Kabupaten Pinrang' => 'Kab. Pinrang',
+                'Kabupaten Sidenreng Rappang' => 'Kab. Sidenreng Rappang',
+                'Kabupaten Sidenreng Rappang (Sidrap)' => 'Kab. Sidenreng Rappang',
+                'Kabupaten Barru' => 'Kab. Barru',
+                'Kabupaten Soppeng' => 'Kab. Soppeng',
+                'Kabupaten Enrekang' => 'Kab. Enrekang',
+            ];
+            if (isset($cityAliases[$rawCity])) {
+                $this->merge(['kabupaten_kota' => $cityAliases[$rawCity]]);
+            }
+        }
     }
 
     /**
@@ -33,8 +47,7 @@ class UpdateProfilPerusahaanRequest extends FormRequest
      */
     public function rules(): array
     {
-        $sulawesi = config('sulawesi.provinsi', []);
-        $provinsiList = array_keys($sulawesi);
+        $ajatapparengCities = array_keys(config('sulawesi.ajatappareng', []));
 
         return [
             'nama_perusahaan' => ['required', 'string', 'max:255'],
@@ -46,21 +59,16 @@ class UpdateProfilPerusahaanRequest extends FormRequest
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'hapus_logo' => ['nullable', 'boolean'],
 
-            // Detail Registrasi & Lokasi Sulawesi
+            // Detail Registrasi & Lokasi Wilayah Ajatappareng
             'nama_pic' => ['nullable', 'string', 'max:255'],
             'jabatan_pic' => ['nullable', 'string', 'max:150'],
             'no_whatsapp' => ['nullable', 'string', 'regex:/^(\+?62|0)[0-9]{8,15}$/'],
-            'provinsi' => ['nullable', 'string', Rule::in($provinsiList)],
+            'provinsi' => ['nullable', 'string', Rule::in(['Sulawesi Selatan'])],
             'kabupaten_kota' => [
                 'nullable',
                 'string',
                 'max:100',
-                function (string $attribute, mixed $value, Closure $fail) use ($sulawesi): void {
-                    $provinsi = (string) $this->input('provinsi', '');
-                    if ($provinsi !== '' && isset($sulawesi[$provinsi]) && $value !== null && $value !== '' && ! in_array($value, $sulawesi[$provinsi], true)) {
-                        $fail('Kabupaten/Kota yang dipilih tidak termasuk dalam provinsi '.$provinsi.'.');
-                    }
-                },
+                Rule::in($ajatapparengCities),
             ],
             'bentuk_badan_usaha' => ['nullable', 'string', 'max:60'],
             'skala_perusahaan' => ['nullable', 'string', 'max:60'],
@@ -83,7 +91,8 @@ class UpdateProfilPerusahaanRequest extends FormRequest
             'logo.mimes' => 'Foto/logo perusahaan wajib berformat JPG atau PNG.',
             'logo.max' => 'Ukuran foto/logo perusahaan maksimal 2 MB.',
             'no_whatsapp.regex' => 'Format nomor WhatsApp tidak valid (gunakan awalan 08/+62 dengan 10-16 digit angka).',
-            'provinsi.in' => 'Cakupan lokasi hanya tersedia untuk 6 provinsi di Pulau Sulawesi.',
+            'provinsi.in' => 'Cakupan lokasi hanya tersedia untuk 6 Wilayah Ajatappareng (Sulawesi Selatan).',
+            'kabupaten_kota.in' => 'Kabupaten / Kota hanya tersedia untuk 6 Wilayah Ajatappareng (Kota Parepare, Kab. Pinrang, Kab. Sidrap, Kab. Barru, Kab. Soppeng, dan Kab. Enrekang).',
             'nib.digits' => 'NIB harus terdiri dari tepat 13 digit angka.',
             'npwp.digits' => 'NPWP harus terdiri dari tepat 16 digit angka.',
             'website_url.url' => 'Format tautan website resmi tidak valid (awali dengan https:// atau http://).',

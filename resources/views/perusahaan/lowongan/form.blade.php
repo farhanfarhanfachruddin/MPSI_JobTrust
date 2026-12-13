@@ -18,6 +18,35 @@
     $initialFreshGrad = (bool) old('terbuka_fresh_graduate', $isEdit ? $lowongan->terbuka_fresh_graduate : false);
     $logoUrl = $company?->logoUrl();
 
+    $presetJobdesks = \App\Models\Lowongan::PRESET_JOBDESKS;
+    $initialJobdesks = \App\Models\Lowongan::parseJobdesks((string) old('tanggung_jawab', $isEdit ? ($lowongan->tanggung_jawab ?? '') : ''));
+    $jobdeskOptions = $presetJobdesks;
+    $jobdeskLookup = array_flip(array_map('mb_strtolower', $jobdeskOptions));
+    foreach ($initialJobdesks as $existingJobdesk) {
+        $lower = mb_strtolower($existingJobdesk);
+        if (! isset($jobdeskLookup[$lower])) {
+            $jobdeskLookup[$lower] = count($jobdeskOptions);
+            $jobdeskOptions[] = $existingJobdesk;
+        }
+    }
+
+    $ajatapparengMap = config('sulawesi.ajatappareng', []);
+    $ajatapparengCities = array_keys($ajatapparengMap);
+    $ajatapparengLocations = [];
+    foreach ($ajatapparengMap as $kotaKey => $kotaLabel) {
+        $ajatapparengLocations[$kotaKey.', Sulawesi Selatan'] = $kotaLabel;
+    }
+    $defaultAjatapparengLokasi = in_array($company?->kabupaten_kota, $ajatapparengCities, true)
+        ? $company->kabupaten_kota.', Sulawesi Selatan'
+        : '';
+    $initialLokasi = trim((string) old('lokasi_kerja', $isEdit ? $lowongan->lokasi_kerja : $defaultAjatapparengLokasi));
+    if ($initialLokasi !== '' && in_array($initialLokasi, $ajatapparengCities, true)) {
+        $initialLokasi .= ', Sulawesi Selatan';
+    }
+    if ($initialLokasi !== '' && ! array_key_exists($initialLokasi, $ajatapparengLocations)) {
+        $initialLokasi = '';
+    }
+
     $initialJamKerjaRaw = trim((string) old('jam_kerja', $isEdit ? ($lowongan->jam_kerja ?? '') : ''));
     $defaultHariMulai = 'Senin';
     $defaultHariSelesai = 'Jumat';
@@ -84,6 +113,58 @@
               newSkill: '',
               softSkills: @js(array_values($initialSoftSkills)),
               newSoftSkill: '',
+              presetJobdesks: @js(array_values($presetJobdesks)),
+              jobdeskOptions: @js(array_values($jobdeskOptions)),
+              selectedJobdesks: @js(array_values($initialJobdesks)),
+              newJobdesk: '',
+              jobdeskInputFocused: false,
+              get computedTanggungJawab() {
+                  return this.selectedJobdesks.join('\n');
+              },
+              isPresetJobdesk(item) {
+                  const target = item.toLowerCase();
+                  return this.presetJobdesks.some(j => j.toLowerCase() === target);
+              },
+              isJobdeskSelected(item) {
+                  const target = item.toLowerCase();
+                  return this.selectedJobdesks.some(j => j.toLowerCase() === target);
+              },
+              toggleJobdesk(item) {
+                  const target = item.toLowerCase();
+                  const idx = this.selectedJobdesks.findIndex(j => j.toLowerCase() === target);
+                  if (idx >= 0) {
+                      this.selectedJobdesks.splice(idx, 1);
+                  } else {
+                      this.selectedJobdesks.push(item);
+                  }
+              },
+              removeJobdesk(item) {
+                  const target = item.toLowerCase();
+                  const idx = this.selectedJobdesks.findIndex(j => j.toLowerCase() === target);
+                  if (idx >= 0) {
+                      this.selectedJobdesks.splice(idx, 1);
+                  }
+                  if (!this.isPresetJobdesk(item)) {
+                      const optIdx = this.jobdeskOptions.findIndex(j => j.toLowerCase() === target);
+                      if (optIdx >= 0) {
+                          this.jobdeskOptions.splice(optIdx, 1);
+                      }
+                  }
+              },
+              addCustomJobdesk() {
+                  const val = this.newJobdesk.trim();
+                  if (!val) return;
+                  const target = val.toLowerCase();
+                  const existingOption = this.jobdeskOptions.find(j => j.toLowerCase() === target);
+                  const canonical = existingOption || val;
+                  if (!existingOption) {
+                      this.jobdeskOptions.push(canonical);
+                  }
+                  if (!this.isJobdeskSelected(canonical)) {
+                      this.selectedJobdesks.push(canonical);
+                  }
+                  this.newJobdesk = '';
+              },
               minScore: {{ $initialScore }},
               jenisKerja: @js($initialJenisKerja),
               freshGrad: @js($initialFreshGrad),
@@ -108,7 +189,7 @@
               },
               judulSummary: @js((string) old('judul', $isEdit ? $lowongan->judul : '')),
               jumlahSummary: @js((string) old('jumlah_kebutuhan', $isEdit ? ($lowongan->jumlah_kebutuhan ?? 1) : 1)),
-              lokasiSummary: @js((string) old('lokasi_kerja', $isEdit ? $lowongan->lokasi_kerja : ($company?->kabupaten_kota ? $company->kabupaten_kota.', '.$company->provinsi : ''))),
+              lokasiSummary: @js($initialLokasi),
               sistemSummary: @js((string) old('sistem_kerja', $isEdit ? ($lowongan->sistem_kerja ?? 'WFO') : 'WFO')),
               batasSummary: @js((string) old('batas_waktu', $isEdit ? ($lowongan->batas_waktu?->format('Y-m-d') ?? '') : now()->addDays(30)->format('Y-m-d'))),
               submitting: false,
@@ -154,6 +235,7 @@
                   this.stepError = '';
 
                   if (targetStep === 2) {
+                      this.addCustomJobdesk();
                       if (!this.valOf('judul')) {
                           return this.fail('Nama jabatan / judul lowongan wajib diisi.', 'judul');
                       }
@@ -164,8 +246,8 @@
                       if (this.valOf('deskripsi').length < 30) {
                           return this.fail('Deskripsi pekerjaan minimal 30 karakter agar pelamar memahami konteks peran.', 'deskripsi');
                       }
-                      if (this.valOf('tanggung_jawab').length < 20) {
-                          return this.fail('Tanggung jawab pekerjaan minimal 20 karakter.', 'tanggung_jawab');
+                      if (this.selectedJobdesks.length === 0) {
+                          return this.fail('Pilih minimal 1 tanggung jawab / jobdesk pekerjaan.', 'jobdesk_custom_input');
                       }
                   }
 
@@ -262,6 +344,7 @@
                   this.scrollTop();
               },
               onSubmitForm(e) {
+                  this.addCustomJobdesk();
                   this.addSkill();
                   this.addSoftSkill();
                   for (let s = 2; s <= 5; s++) {
@@ -431,46 +514,113 @@
 
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
                             <div class="min-w-0 md:col-span-8">
-                                <label for="judul" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Nama Jabatan / Judul Lowongan</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <input id="judul" name="judul" type="text" x-model="judulSummary"
-                                       value="{{ old('judul', $isEdit ? $lowongan->judul : '') }}"
-                                       placeholder="Contoh: Backend Engineer (Laravel / Go)"
-                                       class="jt-input mt-1.5">
+                                <x-required-field>
+                                    <x-slot:label>
+                                        <label for="judul" class="block text-xs font-bold text-slate-700">
+                                            Nama Jabatan / Judul Lowongan
+                                        </label>
+                                    </x-slot:label>
+                                    <input id="judul" name="judul" type="text" x-model="judulSummary"
+                                           value="{{ old('judul', $isEdit ? $lowongan->judul : '') }}"
+                                           placeholder="Contoh: Backend Engineer (Laravel / Go)"
+                                           class="jt-input">
+                                </x-required-field>
                             </div>
 
                             <div class="min-w-0 md:col-span-4">
-                                <label for="jumlah_kebutuhan" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Jumlah Kebutuhan (Orang)</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <input id="jumlah_kebutuhan" name="jumlah_kebutuhan" type="number" min="1" max="500" x-model="jumlahSummary"
-                                       value="{{ old('jumlah_kebutuhan', $isEdit ? ($lowongan->jumlah_kebutuhan ?? 1) : 1) }}"
-                                       class="jt-input mt-1.5">
+                                <x-required-field>
+                                    <x-slot:label>
+                                        <label for="jumlah_kebutuhan" class="block text-xs font-bold text-slate-700">
+                                            Jumlah Kebutuhan (Orang)
+                                        </label>
+                                    </x-slot:label>
+                                    <input id="jumlah_kebutuhan" name="jumlah_kebutuhan" type="number" min="1" max="500" x-model="jumlahSummary"
+                                           value="{{ old('jumlah_kebutuhan', $isEdit ? ($lowongan->jumlah_kebutuhan ?? 1) : 1) }}"
+                                           class="jt-input">
+                                </x-required-field>
                             </div>
                         </div>
 
                         <div>
-                            <label for="deskripsi" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                <span>Deskripsi Pekerjaan</span>
-                                <span class="text-[11px] font-semibold text-rose-600">Wajib (min. 30 karakter)</span>
-                            </label>
-                            <p class="mt-0.5 text-[11px] text-slate-500">Jelaskan konteks peran, tim, dan tujuan posisi ini. Hindari kalimat permintaan biaya pendaftaran.</p>
-                            <textarea id="deskripsi" name="deskripsi" rows="4"
-                                      placeholder="Contoh: Mengembangkan layanan backend berkinerja tinggi untuk aplikasi layanan pelanggan di Sulawesi..."
-                                      class="jt-input mt-1.5 leading-relaxed">{{ old('deskripsi', $isEdit ? $lowongan->deskripsi : '') }}</textarea>
+                            <x-required-field hint="Min. 30 karakter">
+                                <x-slot:label>
+                                    <label for="deskripsi" class="block text-xs font-bold text-slate-700">Deskripsi Pekerjaan</label>
+                                </x-slot:label>
+                                <p class="mb-1.5 text-[11px] text-slate-500">Jelaskan konteks peran, tim, dan tujuan posisi ini. Hindari kalimat permintaan biaya pendaftaran.</p>
+                                <textarea id="deskripsi" name="deskripsi" rows="4"
+                                          placeholder="Contoh: Mengembangkan layanan backend berkinerja tinggi untuk aplikasi layanan pelanggan di Sulawesi..."
+                                          class="jt-input leading-relaxed">{{ old('deskripsi', $isEdit ? $lowongan->deskripsi : '') }}</textarea>
+                            </x-required-field>
                         </div>
 
                         <div>
-                            <label for="tanggung_jawab" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                <span>Tanggung Jawab Pekerjaan</span>
-                                <span class="text-[11px] font-semibold text-rose-600">Wajib (min. 20 karakter)</span>
-                            </label>
-                            <textarea id="tanggung_jawab" name="tanggung_jawab" rows="4"
-                                      placeholder="- Merancang dan memelihara REST API terukur&#10;- Berkolaborasi dengan tim produk dan QA&#10;- Melakukan optimasi query database"
-                                      class="jt-input mt-1.5 leading-relaxed">{{ old('tanggung_jawab', $isEdit ? $lowongan->tanggung_jawab : '') }}</textarea>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <label class="text-xs font-bold text-slate-700">Tanggung Jawab / Jobdesk Pekerjaan</label>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[11px] font-semibold text-[#103080]" x-text="selectedJobdesks.length + ' dipilih'">0 dipilih</span>
+                                    <span :class="(selectedJobdesks.length === 0 && !jobdeskInputFocused) ? 'opacity-100' : 'opacity-0'"
+                                          aria-hidden="true"
+                                          class="text-rose-500 font-semibold text-sm leading-none select-none transition-opacity duration-150">*</span>
+                                </div>
+                            </div>
+                            <p class="mt-0.5 text-[11px] text-slate-500">Klik tombol jobdesk yang relevan (bisa pilih lebih dari satu), atau tambahkan jobdesk khusus di bawah.</p>
+
+                            <input id="tanggung_jawab" type="hidden" name="tanggung_jawab" :value="computedTanggungJawab">
+
+                            <div class="mt-2 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5">
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="(item, idx) in jobdeskOptions" :key="item + '-' + idx">
+                                        <div class="contents">
+                                            <button type="button"
+                                                    x-show="!isJobdeskSelected(item)"
+                                                    @click="toggleJobdesk(item)"
+                                                    aria-pressed="false"
+                                                    class="jt-jobdesk-chip jt-jobdesk-chip--idle">
+                                                <x-icon name="plus" class="size-3.5 shrink-0 text-slate-500" />
+                                                <span x-text="item"></span>
+                                            </button>
+
+                                            <div x-show="isJobdeskSelected(item)"
+                                                 x-cloak
+                                                 class="jt-jobdesk-chip jt-jobdesk-chip--active">
+                                                <button type="button"
+                                                        @click="toggleJobdesk(item)"
+                                                        aria-pressed="true"
+                                                        class="inline-flex items-center gap-1.5 text-left focus-visible:outline-none">
+                                                    <x-icon name="check" class="size-3.5 shrink-0 text-white" />
+                                                    <span x-text="item"></span>
+                                                </button>
+                                                <button type="button"
+                                                        @click="removeJobdesk(item)"
+                                                        title="Hapus jobdesk"
+                                                        aria-label="Hapus jobdesk"
+                                                        class="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+                                                    <x-icon name="x" class="size-3" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="mt-3 flex items-center gap-2 border-t border-slate-200/80 pt-3">
+                                    <div class="min-w-0 flex-1">
+                                        <input id="jobdesk_custom_input" type="text" x-model="newJobdesk"
+                                               @focus="jobdeskInputFocused = true"
+                                               @blur="jobdeskInputFocused = false"
+                                               @keydown.enter.prevent="addCustomJobdesk()"
+                                               placeholder="+ Tambah Jobdesk Lainnya (lalu tekan Enter atau klik Tambah)..."
+                                               class="jt-input bg-white py-2 text-xs">
+                                    </div>
+                                    <button type="button" @click="addCustomJobdesk()"
+                                            class="jt-btn-secondary shrink-0 px-3 py-2 text-xs text-[#0060D0]">
+                                        <x-icon name="plus" class="size-4" />
+                                        <span>Tambah</span>
+                                    </button>
+                                </div>
+                            </div>
+                            @error('tanggung_jawab')
+                                <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -524,47 +674,58 @@
 
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div class="min-w-0">
-                                <label for="lokasi_kerja" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Lokasi Penempatan</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <input id="lokasi_kerja" name="lokasi_kerja" type="text" x-model="lokasiSummary"
-                                       value="{{ old('lokasi_kerja', $isEdit ? $lowongan->lokasi_kerja : ($company?->kabupaten_kota ? $company->kabupaten_kota.', '.$company->provinsi : '')) }}"
-                                       placeholder="Kota Makassar, Sulawesi Selatan"
-                                       class="jt-input mt-1.5">
+                                <x-required-field show-when="!lokasiSummary">
+                                    <x-slot:label>
+                                        <label for="lokasi_kerja" class="block text-xs font-bold text-slate-700">
+                                            Lokasi Penempatan (6 Wilayah Ajatappareng)
+                                        </label>
+                                    </x-slot:label>
+                                    <select id="lokasi_kerja" name="lokasi_kerja" x-model="lokasiSummary" class="jt-input">
+                                        <option value="">Pilih Wilayah Ajatappareng</option>
+                                        @foreach ($ajatapparengLocations as $lokasiOption => $lokasiOptionLabel)
+                                            <option value="{{ $lokasiOption }}" @selected($initialLokasi === $lokasiOption)>{{ $lokasiOptionLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-required-field>
+                                <p class="mt-1 text-[11px] text-slate-500">Cakupan penempatan kerja khusus 6 Wilayah Ajatappareng (Kota Parepare, Kab. Pinrang, Kab. Sidrap, Kab. Barru, Kab. Soppeng, dan Kab. Enrekang).</p>
                             </div>
 
                             <div class="min-w-0">
-                                <label for="sistem_kerja" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Sistem Kerja</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <select id="sistem_kerja" name="sistem_kerja" x-model="sistemSummary" class="jt-input mt-1.5">
-                                    @foreach (\App\Models\Lowongan::SISTEM_KERJA_OPTIONS as $sistem)
-                                        <option value="{{ $sistem }}" @selected(old('sistem_kerja', $isEdit ? ($lowongan->sistem_kerja ?? 'WFO') : 'WFO') === $sistem)>{{ $sistem }}</option>
-                                    @endforeach
-                                </select>
+                                <x-required-field show-when="!sistemSummary">
+                                    <x-slot:label>
+                                        <label for="sistem_kerja" class="block text-xs font-bold text-slate-700">
+                                            Sistem Kerja
+                                        </label>
+                                    </x-slot:label>
+                                    <select id="sistem_kerja" name="sistem_kerja" x-model="sistemSummary" class="jt-input">
+                                        @foreach (\App\Models\Lowongan::SISTEM_KERJA_OPTIONS as $sistem)
+                                            <option value="{{ $sistem }}" @selected(old('sistem_kerja', $isEdit ? ($lowongan->sistem_kerja ?? 'WFO') : 'WFO') === $sistem)>{{ $sistem }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-required-field>
                                 <p class="mt-1 text-[11px] text-slate-500">Memilih WFH otomatis memberi bobot lokasi 5% pada Auto-Screening.</p>
                             </div>
                         </div>
 
                         <div class="space-y-4">
                             <div class="min-w-0 md:max-w-sm">
-                                <label for="jenis_kerja" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Jenis Pekerjaan</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <select id="jenis_kerja" name="jenis_kerja" x-model="jenisKerja" class="jt-input mt-1.5">
-                                    @foreach (\App\Models\Lowongan::JENIS_KERJA_OPTIONS as $jenis)
-                                        <option value="{{ $jenis }}" @selected($initialJenisKerja === $jenis)>{{ $jenis }}</option>
-                                    @endforeach
-                                </select>
+                                <x-required-field show-when="!jenisKerja">
+                                    <x-slot:label>
+                                        <label for="jenis_kerja" class="block text-xs font-bold text-slate-700">
+                                            Jenis Pekerjaan
+                                        </label>
+                                    </x-slot:label>
+                                    <select id="jenis_kerja" name="jenis_kerja" x-model="jenisKerja" class="jt-input">
+                                        @foreach (\App\Models\Lowongan::JENIS_KERJA_OPTIONS as $jenis)
+                                            <option value="{{ $jenis }}" @selected($initialJenisKerja === $jenis)>{{ $jenis }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-required-field>
                             </div>
 
                             <div class="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-xs font-bold text-slate-700">Jam Kerja</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
                                 </div>
                                 <input id="jam_kerja" name="jam_kerja" type="hidden" :value="computedJamKerja">
 
@@ -649,24 +810,30 @@
                         </div>
 
                         <div>
-                            <label for="dokumen_persyaratan" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                <span>Dokumen yang Harus Disiapkan Pelamar</span>
-                                <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                            </label>
-                            <textarea id="dokumen_persyaratan" name="dokumen_persyaratan" rows="3"
-                                      placeholder="Contoh: CV terbaru (PDF/DOCX), Portofolio proyek/GitHub, Ijazah & Transkrip Nilai"
-                                      class="jt-input mt-1.5">{{ old('dokumen_persyaratan', $isEdit ? $lowongan->dokumen_persyaratan : '') }}</textarea>
+                            <x-required-field>
+                                <x-slot:label>
+                                    <label for="dokumen_persyaratan" class="block text-xs font-bold text-slate-700">
+                                        Dokumen yang Harus Disiapkan Pelamar
+                                    </label>
+                                </x-slot:label>
+                                <textarea id="dokumen_persyaratan" name="dokumen_persyaratan" rows="3"
+                                          placeholder="Contoh: CV terbaru (PDF/DOCX), Portofolio proyek/GitHub, Ijazah & Transkrip Nilai"
+                                          class="jt-input">{{ old('dokumen_persyaratan', $isEdit ? $lowongan->dokumen_persyaratan : '') }}</textarea>
+                            </x-required-field>
                         </div>
 
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div class="min-w-0">
-                                <label for="batas_waktu" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Batas Waktu Pendaftaran</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <input id="batas_waktu" name="batas_waktu" type="date" x-model="batasSummary"
-                                       value="{{ old('batas_waktu', $isEdit ? $lowongan->batas_waktu?->format('Y-m-d') : now()->addDays(30)->format('Y-m-d')) }}"
-                                       class="jt-input mt-1.5">
+                                <x-required-field show-when="!batasSummary">
+                                    <x-slot:label>
+                                        <label for="batas_waktu" class="block text-xs font-bold text-slate-700">
+                                            Batas Waktu Pendaftaran
+                                        </label>
+                                    </x-slot:label>
+                                    <input id="batas_waktu" name="batas_waktu" type="date" x-model="batasSummary"
+                                           value="{{ old('batas_waktu', $isEdit ? $lowongan->batas_waktu?->format('Y-m-d') : now()->addDays(30)->format('Y-m-d')) }}"
+                                           class="jt-input">
+                                </x-required-field>
                             </div>
 
                             <div class="min-w-0">
@@ -687,13 +854,16 @@
                         </div>
 
                         <div>
-                            <label for="tahapan_seleksi" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                <span>Urutan Tahapan Seleksi</span>
-                                <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                            </label>
-                            <textarea id="tahapan_seleksi" name="tahapan_seleksi" rows="3"
-                                      placeholder="Contoh: 1. Auto-Screening CV JobTrust -> 2. Tes Teknis Online -> 3. Wawancara HR & User -> 4. Penawaran Kerja"
-                                      class="jt-input mt-1.5">{{ old('tahapan_seleksi', $isEdit ? $lowongan->tahapan_seleksi : '') }}</textarea>
+                            <x-required-field>
+                                <x-slot:label>
+                                    <label for="tahapan_seleksi" class="block text-xs font-bold text-slate-700">
+                                        Urutan Tahapan Seleksi
+                                    </label>
+                                </x-slot:label>
+                                <textarea id="tahapan_seleksi" name="tahapan_seleksi" rows="3"
+                                          placeholder="Contoh: 1. Auto-Screening CV JobTrust -> 2. Tes Teknis Online -> 3. Wawancara HR & User -> 4. Penawaran Kerja"
+                                          class="jt-input">{{ old('tahapan_seleksi', $isEdit ? $lowongan->tahapan_seleksi : '') }}</textarea>
+                            </x-required-field>
                         </div>
                     </div>
 
@@ -727,15 +897,18 @@
 
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div class="min-w-0">
-                                <label for="min_pendidikan" class="flex items-center justify-between text-xs font-bold text-slate-700">
-                                    <span>Minimum Pendidikan</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Wajib</span>
-                                </label>
-                                <select id="min_pendidikan" name="min_pendidikan" class="jt-input mt-1.5">
-                                    @foreach (['SMA/SMK' => 'SMA / SMK', 'D3' => 'D3 / Diploma', 'S1' => 'S1 / Sarjana', 'S2' => 'S2 / Magister', 'S3' => 'S3 / Doktor'] as $val => $label)
-                                        <option value="{{ $val }}" @selected(old('min_pendidikan', $kriteria?->min_pendidikan ?? 'S1') === $val)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
+                                <x-required-field>
+                                    <x-slot:label>
+                                        <label for="min_pendidikan" class="block text-xs font-bold text-slate-700">
+                                            Minimum Pendidikan
+                                        </label>
+                                    </x-slot:label>
+                                    <select id="min_pendidikan" name="min_pendidikan" class="jt-input">
+                                        @foreach (\App\Services\AutoScreeningService::EDUCATION_LABELS as $val => $label)
+                                            <option value="{{ $val }}" @selected(old('min_pendidikan', $kriteria?->min_pendidikan ?? 'S1') === $val)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-required-field>
                             </div>
 
                             <div class="min-w-0">
@@ -774,7 +947,7 @@
                             <div>
                                 <label for="skill_wajib_input" class="flex items-center justify-between text-xs font-bold text-slate-700">
                                     <span>Hard Skills Wajib (Auto-Screening)</span>
-                                    <span class="text-[11px] font-semibold text-rose-600">Min. 1</span>
+                                    <span class="text-[11px] font-medium text-slate-400">Min. 1 keahlian</span>
                                 </label>
                                 <p class="mt-0.5 text-[11px] text-slate-500">Menentukan bobot 50% perhitungan skor CV.</p>
                                 <div class="mt-2 rounded-xl border border-slate-200 bg-white p-3">

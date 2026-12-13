@@ -29,7 +29,7 @@
 
         {{-- Sidebar Perusahaan (Daylight Clean) --}}
         <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-               class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0">
+               class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:overflow-y-auto">
             <div>
                 <div class="flex h-16 items-center justify-between border-b border-slate-100 px-5">
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5">

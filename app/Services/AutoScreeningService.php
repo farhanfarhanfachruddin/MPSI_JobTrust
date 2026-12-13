@@ -16,11 +16,26 @@ class AutoScreeningService
      * @var array<string, int>
      */
     public const EDUCATION_LEVELS = [
-        'SMA/SMK' => 1,
-        'D3' => 2,
-        'S1' => 3,
-        'S2' => 4,
-        'S3' => 5,
+        'SD' => 1,
+        'SMP' => 2,
+        'SMA/SMK' => 3,
+        'D3' => 4,
+        'S1' => 5,
+        'S2' => 6,
+        'S3' => 7,
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    public const EDUCATION_LABELS = [
+        'SD' => 'SD',
+        'SMP' => 'SMP',
+        'SMA/SMK' => 'SMA / SMK',
+        'D3' => 'D3 / Diploma',
+        'S1' => 'S1 / Sarjana',
+        'S2' => 'S2 / Magister',
+        'S3' => 'S3 / Doktor',
     ];
 
     public function __construct(
@@ -50,8 +65,8 @@ class AutoScreeningService
         $cvExists = ! empty($cv->file_path) && Storage::disk('local')->exists($cv->file_path);
         $actualSize = $cvExists ? (int) Storage::disk('local')->size($cv->file_path) : 0;
         $cvSizeValid = $cv->ukuran_byte > 0
-            && $cv->ukuran_byte <= PrivateFileService::MAX_FILE_SIZE_BYTES
-            && (! $cvExists || $actualSize <= PrivateFileService::MAX_FILE_SIZE_BYTES);
+            && $cv->ukuran_byte <= PrivateFileService::MAX_CV_SIZE_BYTES
+            && (! $cvExists || $actualSize <= PrivateFileService::MAX_CV_SIZE_BYTES);
         $cvMimeValid = array_key_exists((string) $cv->mime_type, PrivateFileService::ALLOWED_CV_MIMES);
         $cvValid = $cvOwned && $cvExists && $cvSizeValid && $cvMimeValid;
 
@@ -62,7 +77,7 @@ class AutoScreeningService
             $hardGateReasons[] = 'Berkas CV fisik tidak ditemukan di penyimpanan sistem.';
         }
         if (! $cvSizeValid) {
-            $hardGateReasons[] = 'Ukuran berkas CV tidak valid atau melebihi batas 5 MB.';
+            $hardGateReasons[] = 'Ukuran berkas CV tidak valid atau melebihi batas 20 MB.';
         }
         if (! $cvMimeValid) {
             $hardGateReasons[] = 'Format berkas CV tidak valid (wajib PDF atau DOCX).';

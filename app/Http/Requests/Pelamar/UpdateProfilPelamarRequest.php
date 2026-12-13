@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pelamar;
 
+use App\Services\AutoScreeningService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -32,7 +33,7 @@ class UpdateProfilPelamarRequest extends FormRequest
             'nama_lengkap' => ['required', 'string', 'max:255'],
             'no_telp' => ['nullable', 'string', 'max:30'],
             'domisili' => ['required', 'string', 'max:255'],
-            'pendidikan_terakhir' => ['required', 'string', Rule::in(['SMA/SMK', 'D3', 'S1', 'S2', 'S3'])],
+            'pendidikan_terakhir' => ['required', 'string', Rule::in(array_keys(AutoScreeningService::EDUCATION_LEVELS))],
             'pengalaman_tahun' => ['required', 'integer', 'min:0', 'max:60'],
             'daftar_skill' => ['required', 'array', 'min:1'],
             'daftar_skill.*' => ['required', 'string', 'max:100'],

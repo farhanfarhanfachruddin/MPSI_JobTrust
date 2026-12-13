@@ -65,11 +65,36 @@ class PublicLowonganController extends Controller
         }
 
         if ($lokasi = trim((string) $request->query('lokasi', ''))) {
-            $query->where('lokasi_kerja', 'like', "%{$lokasi}%");
+            $lokasiKeywords = match ($lokasi) {
+                'Kota Parepare' => ['Parepare'],
+                'Kab. Pinrang' => ['Pinrang'],
+                'Kab. Sidenreng Rappang' => ['Sidenreng Rappang', 'Sidrap'],
+                'Kab. Barru' => ['Barru'],
+                'Kab. Soppeng', 'Kabupaten Soppeng' => ['Soppeng'],
+                'Kab. Enrekang', 'Kabupaten Enrekang' => ['Enrekang'],
+                default => [$lokasi],
+            };
+
+            $query->where(function ($sub) use ($lokasiKeywords): void {
+                foreach ($lokasiKeywords as $keyword) {
+                    $sub->orWhere('lokasi_kerja', 'like', "%{$keyword}%");
+                }
+            });
         }
 
         if ($minPendidikan = trim((string) $request->query('min_pendidikan', ''))) {
-            $query->whereHas('kriteria', fn ($k) => $k->where('min_pendidikan', $minPendidikan));
+            $eduLevels = AutoScreeningService::EDUCATION_LEVELS;
+            $selectedLevel = $eduLevels[$minPendidikan] ?? null;
+
+            if ($selectedLevel !== null) {
+                $allowedEducations = array_keys(array_filter(
+                    $eduLevels,
+                    fn (int $level): bool => $level <= $selectedLevel,
+                ));
+                $query->whereHas('kriteria', fn ($k) => $k->whereIn('min_pendidikan', $allowedEducations));
+            } else {
+                $query->whereHas('kriteria', fn ($k) => $k->where('min_pendidikan', $minPendidikan));
+            }
         }
 
         if ($sistemKerja = trim((string) $request->query('sistem_kerja', ''))) {

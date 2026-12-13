@@ -23,7 +23,7 @@
             {{-- Panel Filter Kiri --}}
             <aside class="min-w-0 lg:col-span-3">
                 <form method="GET" action="{{ route('public.lowongan.index') }}"
-                      class="jt-card sticky top-20 p-5">
+                      class="jt-card p-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
                     <input type="hidden" name="q" value="{{ request('q') }}">
 
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -34,22 +34,27 @@
                         <a href="{{ route('public.lowongan.index') }}" class="text-xs font-semibold text-[#1D63ED] hover:underline">Reset</a>
                     </div>
 
-                    <div class="mt-4 space-y-5">
+                    <div class="mt-3.5 space-y-3.5">
                         <div>
                             <label for="filter_lokasi" class="block text-xs font-bold text-slate-700">Lokasi Kerja</label>
                             <div class="relative mt-1.5">
                                 <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
                                     <x-icon name="map-pin" class="size-4" />
                                 </span>
-                                <input id="filter_lokasi" type="text" name="lokasi" value="{{ request('lokasi') }}"
-                                       placeholder="Jakarta, Bandung, Remote..."
-                                       class="jt-input py-2 pl-9">
+                                <select id="filter_lokasi" name="lokasi" onchange="this.form.submit()"
+                                        class="jt-input py-2 pl-9 text-xs hover:border-blue-300">
+                                    <option value="">Wilayah Ajatappareng</option>
+                                    @foreach (config('sulawesi.ajatappareng', []) as $lokasiValue => $lokasiLabel)
+                                        <option value="{{ $lokasiValue }}" @selected(request('lokasi') === $lokasiValue)>{{ $lokasiLabel }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
 
                         <div>
                             <p class="text-xs font-bold text-slate-700">Sistem Kerja</p>
-                            <select name="sistem_kerja" class="jt-input mt-1.5 py-2 text-xs">
+                            <select name="sistem_kerja" onchange="this.form.submit()"
+                                    class="jt-input mt-1.5 py-2 text-xs hover:border-blue-300">
                                 <option value="">Semua Sistem Kerja</option>
                                 @foreach (\App\Models\Lowongan::SISTEM_KERJA_OPTIONS as $sistem)
                                     <option value="{{ $sistem }}" @selected(request('sistem_kerja') === $sistem)>{{ $sistem }}</option>
@@ -59,7 +64,8 @@
 
                         <div>
                             <p class="text-xs font-bold text-slate-700">Jenis Pekerjaan</p>
-                            <select name="jenis_kerja" class="jt-input mt-1.5 py-2 text-xs">
+                            <select name="jenis_kerja" onchange="this.form.submit()"
+                                    class="jt-input mt-1.5 py-2 text-xs hover:border-blue-300">
                                 <option value="">Semua Jenis Kerja</option>
                                 @foreach (\App\Models\Lowongan::JENIS_KERJA_OPTIONS as $jenis)
                                     <option value="{{ $jenis }}" @selected(request('jenis_kerja') === $jenis)>{{ $jenis }}</option>
@@ -69,15 +75,16 @@
 
                         <div>
                             <p class="text-xs font-bold text-slate-700">Pendidikan Minimum</p>
-                            <div class="mt-2.5 space-y-1.5 text-sm text-slate-700">
-                                <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50">
-                                    <input type="radio" name="min_pendidikan" value="" @checked(request('min_pendidikan', '') === '')
+                            <p class="mt-0.5 text-[11px] leading-snug text-slate-500">Menampilkan lowongan sesuai &amp; di bawah jenjang dipilih.</p>
+                            <div class="mt-2 space-y-1 text-sm text-slate-700">
+                                <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 transition-colors {{ request('min_pendidikan', '') === '' ? 'bg-[#EFF6FF] font-semibold text-[#103080]' : 'hover:bg-slate-50' }}">
+                                    <input type="radio" name="min_pendidikan" value="" onchange="this.form.submit()" @checked(request('min_pendidikan', '') === '')
                                            class="size-4 border-slate-300 text-[#1D63ED] focus:ring-[#1D63ED]">
                                     <span>Semua Jenjang</span>
                                 </label>
-                                @foreach (['SMA/SMK' => 'SMA / SMK', 'D3' => 'D3 / Diploma', 'S1' => 'S1 / Sarjana', 'S2' => 'S2 / Magister', 'S3' => 'S3 / Doktor'] as $val => $label)
-                                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50">
-                                        <input type="radio" name="min_pendidikan" value="{{ $val }}" @checked(request('min_pendidikan') === $val)
+                                @foreach (\App\Services\AutoScreeningService::EDUCATION_LABELS as $val => $label)
+                                    <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 transition-colors {{ request('min_pendidikan') === $val ? 'bg-[#EFF6FF] font-semibold text-[#103080]' : 'hover:bg-slate-50' }}">
+                                        <input type="radio" name="min_pendidikan" value="{{ $val }}" onchange="this.form.submit()" @checked(request('min_pendidikan') === $val)
                                                class="size-4 border-slate-300 text-[#1D63ED] focus:ring-[#1D63ED]">
                                         <span>{{ $label }}</span>
                                     </label>
@@ -86,7 +93,7 @@
                         </div>
 
                         <button type="submit"
-                                class="w-full rounded-xl border border-blue-200 bg-[#EFF6FF] px-4 py-2.5 text-sm font-bold text-[#103080] transition-colors hover:bg-blue-100">
+                                class="w-full rounded-xl border border-blue-200 bg-[#EFF6FF] px-4 py-2 text-xs font-bold text-[#103080] transition-colors hover:bg-blue-100">
                             Terapkan Filter
                         </button>
                     </div>
@@ -123,7 +130,7 @@
                             Menampilkan <strong class="text-[#0B1F4B]">{{ $lowongans->total() }}</strong> lowongan
                         </span>
                         <span class="text-slate-300">|</span>
-                        @foreach (['' => 'Semua', 'S1' => 'Min. S1', 'D3' => 'Min. D3', 'SMA/SMK' => 'SMA/SMK'] as $eduVal => $eduLabel)
+                        @foreach (['' => 'Semua', 'SD' => 'SD', 'SMP' => 'SMP', 'SMA/SMK' => 'SMA/SMK', 'D3' => 'D3', 'S1' => 'S1', 'S2' => 'S2', 'S3' => 'S3'] as $eduVal => $eduLabel)
                             <a href="{{ route('public.lowongan.index', array_filter(['q' => request('q'), 'lokasi' => request('lokasi'), 'min_pendidikan' => $eduVal, 'sistem_kerja' => request('sistem_kerja'), 'jenis_kerja' => request('jenis_kerja')], fn ($v) => $v !== null && $v !== '')) }}"
                                class="rounded-full px-3 py-1 font-semibold transition-colors {{ request('min_pendidikan', '') === $eduVal ? 'bg-[#103080] text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#0B1F4B]' }}">
                                 {{ $eduLabel }}
@@ -155,6 +162,9 @@
                                 $skills = array_values((array) ($lowongan->kriteria?->skill_wajib ?? []));
                                 $visibleSkills = array_slice($skills, 0, 3);
                                 $extraSkillCount = max(0, count($skills) - 3);
+                                $jobdesks = $lowongan->jobdeskList();
+                                $visibleJobdesks = array_slice($jobdesks, 0, 2);
+                                $extraJobdeskCount = max(0, count($jobdesks) - 2);
                             @endphp
                             <article class="jt-card-interactive flex min-w-0 flex-col justify-between p-5">
                                 <div class="min-w-0">
@@ -180,14 +190,16 @@
                                             </div>
                                         </div>
 
-                                        @if ($previewScore !== null)
-                                            @php
-                                                $meetsPreview = $lowongan->kriteria && $previewScore >= $lowongan->kriteria->batas_skor_minimal;
-                                            @endphp
-                                            <span class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold {{ $meetsPreview ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-[#EFF6FF] text-[#1D63ED]' }}">
-                                                {{ (int) round($previewScore) }}% Cocok
-                                            </span>
-                                        @endif
+                                        @auth
+                                            @if ($previewScore !== null)
+                                                @php
+                                                    $meetsPreview = $lowongan->kriteria && $previewScore >= $lowongan->kriteria->batas_skor_minimal;
+                                                @endphp
+                                                <span class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold {{ $meetsPreview ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-[#EFF6FF] text-[#1D63ED]' }}">
+                                                    {{ (int) round($previewScore) }}% Cocok
+                                                </span>
+                                            @endif
+                                        @endauth
                                     </div>
 
                                     {{-- Badge Sistem Kerja, Jenis Kerja, Fresh Graduate & Gaji --}}
@@ -221,11 +233,28 @@
                                             @endif
                                         </div>
                                     @endif
+
+                                    @if (! empty($visibleJobdesks))
+                                        <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                            @foreach ($visibleJobdesks as $jobdeskItem)
+                                                <span class="inline-flex max-w-[180px] items-center gap-1 truncate rounded-md border border-blue-200/80 bg-[#EFF6FF]/70 px-2 py-0.5 text-[11px] font-semibold text-[#103080]">
+                                                    <x-icon name="check-circle" class="size-3 shrink-0 text-[#0060D0]" />
+                                                    <span class="truncate">{{ $jobdeskItem }}</span>
+                                                </span>
+                                            @endforeach
+                                            @if ($extraJobdeskCount > 0)
+                                                <span class="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">+{{ $extraJobdeskCount }} jobdesk</span>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <div class="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
                                     <span class="truncate text-xs font-medium text-slate-500">
-                                        Skor Min. {{ (int) round($lowongan->kriteria->batas_skor_minimal ?? 75) }}% &bull; s.d. {{ $lowongan->batas_waktu->translatedFormat('d M Y') }}
+                                        @auth
+                                            Skor Min. {{ (int) round($lowongan->kriteria->batas_skor_minimal ?? 75) }}% &bull;
+                                        @endauth
+                                        s.d. {{ $lowongan->batas_waktu->translatedFormat('d M Y') }}
                                     </span>
                                     <a href="{{ route('public.lowongan.show', $lowongan) }}"
                                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-[#EFF6FF] px-3.5 py-1.5 text-xs font-bold text-[#103080] transition-colors hover:bg-blue-100">

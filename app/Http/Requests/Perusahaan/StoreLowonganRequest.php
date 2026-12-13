@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Perusahaan;
 
 use App\Models\Lowongan;
+use App\Services\AutoScreeningService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -51,13 +52,20 @@ class StoreLowonganRequest extends FormRequest
         }
 
         if ($isDetailed) {
+            $ajatapparengCities = array_keys(config('sulawesi.ajatappareng', []));
+            $allowedLokasi = array_merge(
+                $ajatapparengCities,
+                array_map(fn (string $kota): string => $kota.', Sulawesi Selatan', $ajatapparengCities),
+                ['Kabupaten Pinrang', 'Kabupaten Sidenreng Rappang', 'Kabupaten Sidenreng Rappang (Sidrap)', 'Kabupaten Barru', 'Kabupaten Soppeng', 'Kabupaten Enrekang'],
+            );
+
             return [
                 'form_mode' => ['required', 'string', Rule::in(['lengkap_v2'])],
                 'judul' => ['required', 'string', 'max:255'],
                 'jumlah_kebutuhan' => ['required', 'integer', 'min:1', 'max:500'],
                 'deskripsi' => ['required', 'string', 'min:30'],
-                'tanggung_jawab' => ['required', 'string', 'min:20'],
-                'min_pendidikan' => ['required', 'string', Rule::in(['SMA/SMK', 'D3', 'S1', 'S2', 'S3'])],
+                'tanggung_jawab' => ['required', 'string', 'min:5'],
+                'min_pendidikan' => ['required', 'string', Rule::in(array_keys(AutoScreeningService::EDUCATION_LEVELS))],
                 'jurusan_pendidikan' => ['nullable', 'string', 'max:150'],
                 'skill_wajib' => ['required', 'array', 'min:1'],
                 'skill_wajib.*' => ['required', 'string', 'max:100'],
@@ -68,7 +76,7 @@ class StoreLowonganRequest extends FormRequest
                 'gaji_min' => ['nullable', 'integer', 'min:0'],
                 'gaji_max' => $gajiMaxRules,
                 'tunjangan_fasilitas' => ['nullable', 'string', 'max:2000'],
-                'lokasi_kerja' => ['required', 'string', 'max:255'],
+                'lokasi_kerja' => ['required', 'string', 'max:255', Rule::in($allowedLokasi)],
                 'sistem_kerja' => ['required', 'string', Rule::in(Lowongan::SISTEM_KERJA_OPTIONS)],
                 'jenis_kerja' => ['required', 'string', Rule::in(Lowongan::JENIS_KERJA_OPTIONS)],
                 'jam_kerja' => ['required', 'string', 'max:120'],
@@ -104,7 +112,7 @@ class StoreLowonganRequest extends FormRequest
             'kontak_pendaftaran' => ['nullable', 'string', 'max:255'],
             'tahapan_seleksi' => ['nullable', 'string', 'max:2000'],
             'batas_waktu' => ['required', 'date'],
-            'min_pendidikan' => ['required', 'string', Rule::in(['SMA/SMK', 'D3', 'S1', 'S2', 'S3'])],
+            'min_pendidikan' => ['required', 'string', Rule::in(array_keys(AutoScreeningService::EDUCATION_LEVELS))],
             'min_pengalaman_tahun' => ['required', 'integer', 'min:0', 'max:60'],
             'skill_wajib' => ['required', 'array', 'min:1'],
             'skill_wajib.*' => ['required', 'string', 'max:100'],
@@ -124,9 +132,10 @@ class StoreLowonganRequest extends FormRequest
             'jumlah_kebutuhan.min' => 'Jumlah kebutuhan minimal 1 orang.',
             'deskripsi.required' => 'Deskripsi pekerjaan wajib diisi.',
             'deskripsi.min' => 'Deskripsi pekerjaan minimal 30 karakter.',
-            'tanggung_jawab.required' => 'Tanggung jawab pekerjaan wajib diisi.',
-            'tanggung_jawab.min' => 'Tanggung jawab pekerjaan minimal 20 karakter.',
+            'tanggung_jawab.required' => 'Tanggung jawab / jobdesk pekerjaan wajib dipilih atau diisi.',
+            'tanggung_jawab.min' => 'Tanggung jawab / jobdesk pekerjaan minimal 5 karakter.',
             'gaji_max.gte' => 'Gaji maksimal tidak boleh lebih kecil dari gaji minimal.',
+            'lokasi_kerja.in' => 'Lokasi kerja hanya tersedia untuk 6 Wilayah Ajatappareng (Kota Parepare, Kab. Pinrang, Kab. Sidrap, Kab. Barru, Kab. Soppeng, dan Kab. Enrekang).',
             'sistem_kerja.in' => 'Sistem kerja harus berupa WFO, WFH, Hybrid, atau Penempatan Luar Kota.',
             'jenis_kerja.in' => 'Jenis kerja harus berupa Full-time, Part-time, Kontrak, atau Magang.',
             'jam_kerja.required' => 'Jam kerja wajib dipilih.',

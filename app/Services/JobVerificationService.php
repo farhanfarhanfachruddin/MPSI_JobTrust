@@ -24,7 +24,7 @@ class JobVerificationService
     /**
      * @var list<string>
      */
-    private const VALID_EDUCATIONS = ['SMA/SMK', 'D3', 'S1', 'S2', 'S3'];
+    private const VALID_EDUCATIONS = ['SD', 'SMP', 'SMA/SMK', 'D3', 'S1', 'S2', 'S3'];
 
     public function __construct(
         private readonly AuditLogService $auditLogService,

@@ -87,24 +87,26 @@
         </div>
     </header>
 
-    <main class="flex-1">
+    <main class="flex-1 @yield('main_class')">
         @yield('content')
     </main>
 
-    <footer class="mt-16 border-t border-slate-200/80 bg-white">
-        <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-slate-600 sm:flex-row sm:px-6 lg:px-8">
-            <div class="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
-                <img src="{{ asset('images/logo_jobtrust.png') }}" alt="Logo JobTrust" class="h-6 w-auto">
-                <span class="font-bold text-[#0B1F4B]">JobTrust</span>
-                <span class="text-slate-400">&bull;</span>
-                <span>Sistem Informasi Lowongan Kerja dengan Auto-Screening CV</span>
+    @unless (View::hasSection('hide_footer'))
+        <footer class="mt-16 border-t border-slate-200/80 bg-white">
+            <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-slate-600 sm:flex-row sm:px-6 lg:px-8">
+                <div class="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+                    <img src="{{ asset('images/logo_jobtrust.png') }}" alt="Logo JobTrust" class="h-6 w-auto">
+                    <span class="font-bold text-[#0B1F4B]">JobTrust</span>
+                    <span class="text-slate-400">&bull;</span>
+                    <span>Sistem Informasi Lowongan Kerja dengan Auto-Screening CV</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <a href="{{ route('public.lowongan.index') }}" class="font-semibold text-slate-600 hover:text-[#1D63ED]">Lowongan</a>
+                    <a href="{{ route('register') }}" class="font-semibold text-slate-600 hover:text-[#1D63ED]">Daftar Akun</a>
+                    <span class="text-slate-400">&copy; {{ date('Y') }} JobTrust</span>
+                </div>
             </div>
-            <div class="flex items-center gap-4">
-                <a href="{{ route('public.lowongan.index') }}" class="font-semibold text-slate-600 hover:text-[#1D63ED]">Lowongan</a>
-                <a href="{{ route('register') }}" class="font-semibold text-slate-600 hover:text-[#1D63ED]">Daftar Akun</a>
-                <span class="text-slate-400">&copy; {{ date('Y') }} JobTrust</span>
-            </div>
-        </div>
-    </footer>
+        </footer>
+    @endunless
 </body>
 </html>

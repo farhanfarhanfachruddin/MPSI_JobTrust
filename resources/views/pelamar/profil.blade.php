@@ -143,19 +143,29 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    @php
+                        $ajatapparengOptions = config('sulawesi.ajatappareng', []);
+                        $currentDomisili = (string) old('domisili', $pelamar->domisili);
+                        $hasCustomDomisili = $currentDomisili !== '' && ! array_key_exists($currentDomisili, $ajatapparengOptions);
+                    @endphp
                     <div class="min-w-0">
-                        <label for="domisili" class="block text-xs font-bold text-slate-700">Domisili</label>
-                        <input id="domisili" name="domisili" type="text" required
-                               value="{{ old('domisili', $pelamar->domisili) }}"
-                               placeholder="Jakarta Selatan"
-                               class="jt-input mt-1.5">
+                        <label for="domisili" class="block text-xs font-bold text-slate-700">Domisili (6 Wilayah Ajatappareng)</label>
+                        <select id="domisili" name="domisili" required class="jt-input mt-1.5">
+                            <option value="">Pilih Domisili Ajatappareng</option>
+                            @foreach ($ajatapparengOptions as $wilayahVal => $wilayahLabel)
+                                <option value="{{ $wilayahVal }}" @selected($currentDomisili === $wilayahVal)>{{ $wilayahLabel }}</option>
+                            @endforeach
+                            @if ($hasCustomDomisili)
+                                <option value="{{ $currentDomisili }}" selected>{{ $currentDomisili }}</option>
+                            @endif
+                        </select>
                     </div>
 
                     <div class="min-w-0">
                         <label for="pendidikan_terakhir" class="block text-xs font-bold text-slate-700">Pendidikan Terakhir</label>
                         <select id="pendidikan_terakhir" name="pendidikan_terakhir" required class="jt-input mt-1.5">
                             <option value="">Pilih jenjang</option>
-                            @foreach (['SMA/SMK' => 'SMA / SMK', 'D3' => 'D3 / Diploma', 'S1' => 'S1 / Sarjana', 'S2' => 'S2 / Magister', 'S3' => 'S3 / Doktor'] as $val => $label)
+                            @foreach (\App\Services\AutoScreeningService::EDUCATION_LABELS as $val => $label)
                                 <option value="{{ $val }}" @selected(old('pendidikan_terakhir', $pelamar->pendidikan_terakhir) === $val)>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -248,7 +258,7 @@
                 </div>
 
                 <p class="mt-3 text-sm font-bold text-[#0B1F4B]">Seret &amp; lepas atau pilih file CV</p>
-                <p class="mt-0.5 text-xs text-slate-500">Format PDF atau DOCX &bull; Maksimal 5 MB</p>
+                <p class="mt-0.5 text-xs text-slate-500">Format PDF atau DOCX &bull; Maksimal 20 MB</p>
 
                 <input id="cv_file" x-ref="cvInput" type="file" name="file"
                        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required

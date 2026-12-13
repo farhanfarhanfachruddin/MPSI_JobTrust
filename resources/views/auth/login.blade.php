@@ -37,9 +37,9 @@
             @csrf
 
             <div>
-                <label for="email" class="block text-sm font-semibold text-slate-700">Email</label>
-                <input id="email" name="email" type="email" x-model="emailInput" required autofocus
-                       placeholder="nama@email.com"
+                <label for="email" class="block text-sm font-semibold text-slate-700">Email atau Username</label>
+                <input id="email" name="email" type="text" x-model="emailInput" required autofocus
+                       placeholder="nama@email.com atau username"
                        class="jt-input mt-1.5 transition-all duration-200">
             </div>
 

@@ -260,16 +260,20 @@ class Phase2CoreWorkflowTest extends TestCase
             'daftar_skill' => ['Go', 'PostgreSQL', 'REST API', 'Docker'],
         ]);
 
-        // Validasi NFR-04: tolak .exe dan tolak file > 5 MB
+        // Validasi NFR-04: tolak .exe, izinkan file <= 20 MB, dan tolak file > 20 MB
         $exeFile = UploadedFile::fake()->create('malware.exe', 50, 'application/x-msdownload');
         $this->actingAs($qualifiedUser)->postJson('/pelamar/cv', ['file' => $exeFile])
             ->assertStatus(422)
             ->assertJsonValidationErrors('file');
 
-        $oversizedPdf = UploadedFile::fake()->create('big.pdf', 6000, 'application/pdf');
+        $oversizedPdf = UploadedFile::fake()->create('big.pdf', 21000, 'application/pdf');
         $this->actingAs($qualifiedUser)->postJson('/pelamar/cv', ['file' => $oversizedPdf])
             ->assertStatus(422)
             ->assertJsonValidationErrors('file');
+
+        $tenMbPdf = UploadedFile::fake()->create('cv_10mb.pdf', 10240, 'application/pdf');
+        $this->actingAs($qualifiedUser)->postJson('/pelamar/cv', ['file' => $tenMbPdf])
+            ->assertCreated();
 
         // Unggah CV PDF valid lalu CV DOCX valid -> CV terbaru jadi aktif, CV lama nonaktif
         $pdfUpload = $this->actingAs($qualifiedUser)->postJson('/pelamar/cv', [

@@ -99,16 +99,15 @@
 
         {{-- Tabel Akun --}}
         <section class="jt-card mt-5 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-left text-sm">
+            <div class="overflow-x-auto lg:overflow-x-visible">
+                <table class="w-full divide-y divide-slate-100 text-left text-sm lg:table-fixed">
                     <thead class="bg-[#F8FAFC] text-xs font-bold text-slate-500">
                         <tr>
-                            <th class="px-5 py-3.5">Nama &amp; Identitas</th>
-                            <th class="px-4 py-3.5">Kontak &amp; Wilayah Sulawesi</th>
-                            <th class="px-4 py-3.5">Peran &amp; Tipe</th>
-                            <th class="px-4 py-3.5">Tanggal Daftar</th>
-                            <th class="px-4 py-3.5">Status &amp; Legalitas (Privat)</th>
-                            <th class="px-5 py-3.5 text-right">Aksi</th>
+                            <th class="px-4 py-3.5 lg:w-[24%]">Nama &amp; Identitas</th>
+                            <th class="px-3 py-3.5 lg:w-[18%]">Kontak &amp; Wilayah</th>
+                            <th class="px-3 py-3.5 lg:w-[16%]">Peran &amp; Tipe</th>
+                            <th class="px-3 py-3.5 lg:w-[26%]">Status &amp; Legalitas (Privat)</th>
+                            <th class="px-4 py-3.5 text-right lg:w-[16%]">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -131,9 +130,9 @@
                                 $avatarUrl = $account->fotoProfilUrl();
                                 $displayThumbUrl = $avatarUrl ?? $company?->logoUrl();
                             @endphp
-                            <tr class="jt-table-row">
-                                <td class="px-5 py-3.5">
-                                    <div class="flex min-w-0 items-center gap-3">
+                            <tr class="jt-table-row align-top">
+                                <td class="px-4 py-3.5">
+                                    <div class="flex min-w-0 items-start gap-2.5">
                                         @if ($displayThumbUrl)
                                             <img src="{{ $displayThumbUrl }}" alt="Foto {{ $account->name }}"
                                                  class="size-9 shrink-0 rounded-xl border border-slate-200 object-cover">
@@ -142,57 +141,59 @@
                                                 {{ $init }}
                                             </span>
                                         @endif
-                                        <div class="min-w-0">
-                                            <p class="truncate font-bold text-[#0B1F4B]">{{ $account->name }}</p>
-                                            <p class="truncate text-xs text-slate-500">{{ $account->email }}</p>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="break-words font-bold text-[#0B1F4B]">{{ $account->name }}</p>
+                                            <p class="break-all text-xs text-slate-500">{{ $account->email }}</p>
                                             @if ($company && $company->nama_pic)
-                                                <p class="mt-0.5 truncate text-[11px] text-slate-600">
+                                                <p class="mt-0.5 break-words text-[11px] text-slate-600">
                                                     PIC: <span class="font-semibold">{{ $company->nama_pic }}</span>
                                                     @if ($company->jabatan_pic)
                                                         ({{ $company->jabatan_pic }})
                                                     @endif
                                                 </p>
                                             @endif
+                                            <p class="mt-1 text-[11px] text-slate-400">
+                                                Daftar: {{ $account->created_at?->translatedFormat('d M Y') }}
+                                            </p>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-4 py-3.5 text-xs text-slate-600">
+                                <td class="px-3 py-3.5 text-xs text-slate-600">
                                     @if ($company)
                                         @if ($company->no_whatsapp)
-                                            <p class="font-semibold text-[#0B1F4B]">WA: {{ $company->no_whatsapp }}</p>
+                                            <p class="break-all font-semibold text-[#0B1F4B]">WA: {{ $company->no_whatsapp }}</p>
                                         @endif
                                         @if ($company->kabupaten_kota || $company->provinsi)
-                                            <p class="mt-0.5 text-slate-600">{{ collect([$company->kabupaten_kota, $company->provinsi])->filter()->implode(', ') }}</p>
+                                            <p class="mt-0.5 break-words text-slate-600">{{ collect([$company->kabupaten_kota, $company->provinsi])->filter()->implode(', ') }}</p>
                                         @else
-                                            <p class="text-slate-500">{{ $company->email_kontak }}</p>
+                                            <p class="break-all text-slate-500">{{ $company->email_kontak }}</p>
                                         @endif
                                         @if ($company->google_maps_url)
                                             <a href="{{ $company->google_maps_url }}" target="_blank" rel="noopener noreferrer"
                                                class="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#1D63ED] hover:underline">
-                                                <x-icon name="map-pin" class="size-3.5" />
+                                                <x-icon name="map-pin" class="size-3.5 shrink-0" />
                                                 <span>Lihat Peta</span>
-                                                <x-icon name="external-link" class="size-3" />
+                                                <x-icon name="external-link" class="size-3 shrink-0" />
                                             </a>
                                         @endif
                                     @else
                                         <span class="text-slate-400">-</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3.5">
+                                <td class="px-3 py-3.5">
                                     <div class="flex flex-col items-start gap-1">
-                                        <span class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold {{ $roleBadge }}">
+                                        <span class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold {{ $roleBadge }}">
                                             {{ $roleLabel }}
                                         </span>
                                         @if ($company)
-                                            <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold {{ $company->isUmkm() ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-blue-200 bg-[#EFF6FF] text-[#103080]' }}">
-                                                <x-icon :name="$company->isUmkm() ? 'store' : 'building'" class="size-3" />
+                                            <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold {{ $company->isUmkm() ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-blue-200 bg-[#EFF6FF] text-[#103080]' }}">
+                                                <x-icon :name="$company->isUmkm() ? 'store' : 'building'" class="size-3 shrink-0" />
                                                 <span>{{ $company->isUmkm() ? 'UMKM' : 'Perusahaan/Instansi' }}</span>
                                             </span>
                                         @endif
                                     </div>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3.5 text-xs text-slate-500">{{ $account->created_at?->translatedFormat('d M Y') }}</td>
-                                <td class="px-4 py-3.5">
+                                <td class="px-3 py-3.5">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <x-status-badge :status="$account->aktif ? 'Aktif' : 'Dinonaktifkan'" />
 
@@ -202,7 +203,7 @@
                                     </div>
 
                                     @if ($company && ($company->nib || $company->npwp || $company->bentuk_badan_usaha))
-                                        <p class="mt-1.5 text-[11px] text-slate-600">
+                                        <p class="mt-1.5 break-all text-[11px] leading-relaxed text-slate-600">
                                             @if ($company->bentuk_badan_usaha)
                                                 <span class="font-semibold">{{ $company->bentuk_badan_usaha }}</span>
                                             @endif
@@ -219,37 +220,37 @@
                                         <div class="mt-1.5 flex flex-wrap gap-1.5">
                                             @foreach ($company->dokumenPerusahaans as $dok)
                                                 <a href="{{ route('berkas.legalitas.download', $dok) }}"
-                                                   class="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-bold text-[#1D63ED] transition-colors hover:bg-[#EFF6FF]">
-                                                    <x-icon name="download" class="size-3.5" />
-                                                    <span>{{ $docLabels[$dok->jenis_dokumen] ?? $dok->jenis_dokumen }}</span>
+                                                   class="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-bold text-[#1D63ED] transition-colors hover:bg-[#EFF6FF]">
+                                                    <x-icon name="download" class="size-3.5 shrink-0" />
+                                                    <span class="truncate">{{ $docLabels[$dok->jenis_dokumen] ?? $dok->jenis_dokumen }}</span>
                                                 </a>
                                             @endforeach
                                         </div>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 text-right">
-                                    <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                <td class="px-4 py-3.5">
+                                    <div class="ml-auto flex w-32 flex-col gap-1.5">
                                         @if ($company)
                                             @if ($company->status_verifikasi !== 'Terverifikasi')
-                                                <form method="POST" action="{{ route('admin.perusahaan.verifikasi', $company) }}">
+                                                <form method="POST" action="{{ route('admin.perusahaan.verifikasi', $company) }}" class="w-full">
                                                     @csrf
                                                     @method('PATCH')
                                                     <input type="hidden" name="status_verifikasi" value="Terverifikasi">
                                                     <button type="submit"
-                                                            class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 transition-all duration-150 hover:bg-emerald-100 active:scale-[0.98]">
-                                                        <x-icon name="check-circle" class="size-4" />
+                                                            class="inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-700 transition-all duration-150 hover:bg-emerald-100 active:scale-[0.98]">
+                                                        <x-icon name="check-circle" class="size-3.5 shrink-0" />
                                                         <span>Verifikasi</span>
                                                     </button>
                                                 </form>
                                             @endif
                                             @if ($company->status_verifikasi !== 'Ditolak')
-                                                <form method="POST" action="{{ route('admin.perusahaan.verifikasi', $company) }}">
+                                                <form method="POST" action="{{ route('admin.perusahaan.verifikasi', $company) }}" class="w-full">
                                                     @csrf
                                                     @method('PATCH')
                                                     <input type="hidden" name="status_verifikasi" value="Ditolak">
                                                     <button type="submit"
-                                                            class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 transition-all duration-150 hover:bg-amber-100 active:scale-[0.98]">
-                                                        <x-icon name="x-circle" class="size-4" />
+                                                            class="inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 transition-all duration-150 hover:bg-amber-100 active:scale-[0.98]">
+                                                        <x-icon name="x-circle" class="size-3.5 shrink-0" />
                                                         <span>Tolak Verif</span>
                                                     </button>
                                                 </form>
@@ -264,28 +265,30 @@
                                                     'avatarUrl' => $avatarUrl,
                                                     'action' => route('admin.akun.update', $account),
                                                 ]) }})"
-                                                class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-[#EFF6FF] px-2.5 py-1.5 text-xs font-bold text-[#103080] transition-all duration-150 hover:bg-blue-100 active:scale-[0.98]">
-                                            <x-icon name="edit" class="size-3.5" />
+                                                class="inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-200 bg-[#EFF6FF] px-2.5 text-xs font-bold text-[#103080] transition-all duration-150 hover:bg-blue-100 active:scale-[0.98]">
+                                            <x-icon name="edit" class="size-3.5 shrink-0" />
                                             <span>Edit</span>
                                         </button>
 
-                                        <form method="POST" action="{{ route('admin.akun.toggle-aktif', $account) }}">
+                                        <form method="POST" action="{{ route('admin.akun.toggle-aktif', $account) }}" class="w-full">
                                             @csrf
                                             @method('PATCH')
                                             <button type="submit" @disabled($isSelf)
-                                                    class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 {{ $account->aktif ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }}">
+                                                    class="inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-bold transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 {{ $account->aktif ? 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100' : 'border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100' }}">
+                                                <x-icon :name="$account->aktif ? 'shield-alert' : 'check-circle'" class="size-3.5 shrink-0" />
                                                 <span>{{ $account->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</span>
                                             </button>
                                         </form>
 
                                         <form method="POST"
                                               action="{{ route('admin.akun.destroy', $account) }}"
-                                              onsubmit="return confirm('Hapus permanen akun {{ addslashes($account->name) }} beserta seluruh data dan log sistem terkait?')">
+                                              onsubmit="return confirm('Hapus permanen akun {{ addslashes($account->name) }} beserta seluruh data dan log sistem terkait?')"
+                                              class="w-full">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" @disabled($isSelf)
-                                                    class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition-all duration-150 hover:bg-rose-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">
-                                                <x-icon name="trash" class="size-3.5" />
+                                                    class="inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-bold text-rose-700 transition-all duration-150 hover:bg-rose-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">
+                                                <x-icon name="trash" class="size-3.5 shrink-0" />
                                                 <span>Hapus</span>
                                             </button>
                                         </form>
@@ -294,7 +297,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-12 text-center text-xs text-slate-500">
+                                <td colspan="5" class="px-6 py-12 text-center text-xs text-slate-500">
                                     Tidak ada akun pengguna yang sesuai filter.
                                 </td>
                             </tr>

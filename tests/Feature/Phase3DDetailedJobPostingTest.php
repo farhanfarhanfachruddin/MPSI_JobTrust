@@ -71,7 +71,7 @@ class Phase3DDetailedJobPostingTest extends TestCase
             'gaji_min' => 6000000,
             'gaji_max' => 9000000,
             'tunjangan_fasilitas' => 'BPJS Kesehatan, Tunjangan Transportasi, Bonus Tahunan',
-            'lokasi_kerja' => 'Kota Makassar, Sulawesi Selatan',
+            'lokasi_kerja' => 'Kota Parepare, Sulawesi Selatan',
             'sistem_kerja' => 'Hybrid',
             'jenis_kerja' => 'Kontrak',
             'jam_kerja' => 'Senin - Jumat, 08:30 - 17:30 WITA',
@@ -116,7 +116,7 @@ class Phase3DDetailedJobPostingTest extends TestCase
             'gaji_min' => 8000000,
             'gaji_max' => 12000000,
             'tunjangan_fasilitas' => 'BPJS Lengkap & Asuransi Swasta',
-            'lokasi_kerja' => 'Kota Makassar',
+            'lokasi_kerja' => 'Kota Parepare',
             'sistem_kerja' => 'WFO',
             'jenis_kerja' => 'Full-time',
             'jam_kerja' => 'Senin - Jumat, 09:00 - 17:00 WITA',
@@ -194,7 +194,7 @@ class Phase3DDetailedJobPostingTest extends TestCase
                 'min_pengalaman_tahun' => 0,
                 'gaji_min' => 7000000,
                 'gaji_max' => 5000000,
-                'lokasi_kerja' => 'Kota Makassar',
+                'lokasi_kerja' => 'Kota Parepare',
                 'sistem_kerja' => 'Bebas',
                 'jenis_kerja' => 'Harian Lepas',
                 'jam_kerja' => '08:00 - 17:00 WITA',
@@ -280,5 +280,70 @@ class Phase3DDetailedJobPostingTest extends TestCase
             'entitas_id' => $lamaran->id,
             'status_badge' => 'Lolos Screening',
         ]);
+    }
+
+    public function test_job_location_is_restricted_to_ajatappareng_only(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Wilayah Ajatappareng')
+            ->assertSee('Kota Parepare')
+            ->assertSee('Kabupaten Pinrang')
+            ->assertSee('Kabupaten Sidenreng Rappang (Sidrap)')
+            ->assertSee('Kabupaten Barru')
+            ->assertSee('Kabupaten Enrekang')
+            ->assertDontSee('Kota Makassar');
+
+        $this->get('/lowongan')
+            ->assertOk()
+            ->assertSee('Wilayah Ajatappareng')
+            ->assertSee('Kota Parepare')
+            ->assertSee('Kabupaten Pinrang')
+            ->assertSee('Kabupaten Sidenreng Rappang (Sidrap)')
+            ->assertSee('Kabupaten Barru')
+            ->assertSee('Kabupaten Enrekang')
+            ->assertSee('SD')
+            ->assertSee('SMP')
+            ->assertDontSee('Semua Wilayah (Sulawesi Selatan)')
+            ->assertDontSee('Jakarta, Bandung, Remote');
+
+        $companyUser = User::factory()->create([
+            'role' => User::ROLE_PERUSAHAAN,
+            'aktif' => true,
+        ]);
+
+        Perusahaan::query()->create([
+            'user_id' => $companyUser->id,
+            'nama_perusahaan' => 'PT Ajatappareng Karya',
+            'bidang_industri' => 'Teknologi',
+            'alamat' => 'Jl. Jend. Sudirman',
+            'provinsi' => 'Sulawesi Selatan',
+            'kabupaten_kota' => 'Kota Parepare',
+            'email_kontak' => 'hr@ajatapparengkarya.id',
+        ]);
+
+        $response = $this->actingAs($companyUser)
+            ->from('/perusahaan/lowongan/buat')
+            ->post('/perusahaan/lowongan', [
+                'form_mode' => 'lengkap_v2',
+                'judul' => 'Staff Administrasi',
+                'jumlah_kebutuhan' => 1,
+                'deskripsi' => 'Mengelola dokumen administrasi operasional perusahaan secara akurat.',
+                'tanggung_jawab' => 'Menyusun arsip, laporan harian, dan korespondensi operasional kantor.',
+                'min_pendidikan' => 'SMA/SMK',
+                'skill_wajib' => ['Administrasi'],
+                'min_pengalaman_tahun' => 0,
+                'lokasi_kerja' => 'Kota Makassar',
+                'sistem_kerja' => 'WFO',
+                'jenis_kerja' => 'Full-time',
+                'jam_kerja' => 'Senin - Jumat, 08:00 - 17:00 WITA',
+                'dokumen_persyaratan' => 'CV PDF',
+                'batas_waktu' => now()->addDays(10)->toDateString(),
+                'tahapan_seleksi' => '1. Screening -> 2. Interview',
+                'batas_skor_minimal' => 70,
+            ]);
+
+        $response->assertStatus(302);
+        $response->assertSessionHasErrors(['lokasi_kerja']);
     }
 }

@@ -26,6 +26,26 @@ class Lowongan extends Model
         'Magang',
     ];
 
+    /**
+     * @var list<string>
+     */
+    public const PRESET_JOBDESKS = [
+        'Pelayanan Pelanggan',
+        'Operasional Harian',
+        'Penjualan & Promosi',
+        'Kasir & Transaksi',
+        'Administrasi & Pembukuan',
+        'Pengelolaan Stok & Gudang',
+        'Pengolahan / Produksi',
+        'Kebersihan & Kerapian Area',
+        'Pengembangan Aplikasi / IT',
+        'Desain Grafis & Konten',
+        'Perawatan & Teknis',
+        'Pengiriman & Logistik',
+        'Laporan Berkala',
+        'Koordinasi Tim',
+    ];
+
     protected $table = 'lowongans';
 
     /**
@@ -125,5 +145,45 @@ class Lowongan extends Model
         }
 
         return (int) ($this->revisi_ke ?? 1) > (int) ($lamaran->lowongan_revisi_ke ?? 1);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function parseJobdesks(?string $raw): array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return [];
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
+        $result = [];
+        $seen = [];
+
+        foreach ($lines as $line) {
+            $cleaned = trim((string) $line);
+            $cleaned = (string) preg_replace('/^(?:[-•*]+|\d+[.)])\s*/u', '', $cleaned);
+            $cleaned = trim($cleaned);
+
+            if ($cleaned === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($cleaned);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $result[] = $cleaned;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function jobdeskList(): array
+    {
+        return self::parseJobdesks($this->tanggung_jawab);
     }
 }

@@ -23,8 +23,12 @@ class Phase3CPerusahaanUmkmRegistrationTest extends TestCase
         $response->assertSee('Perusahaan / Instansi');
         $response->assertSee('UMKM / Usaha Perorangan');
         $response->assertSee('Sulawesi Selatan');
-        $response->assertSee('Sulawesi Utara');
-        $response->assertSee('Gorontalo');
+        $response->assertSee('Kota Parepare');
+        $response->assertSee('Kabupaten Pinrang');
+        $response->assertSee('Kabupaten Sidenreng Rappang (Sidrap)');
+        $response->assertSee('Kabupaten Barru');
+        $response->assertSee('Kabupaten Enrekang');
+        $response->assertDontSee('Gorontalo');
     }
 
     public function test_perusahaan_instansi_four_step_registration_stores_profile_logo_and_private_documents(): void
@@ -49,8 +53,8 @@ class Phase3CPerusahaanUmkmRegistrationTest extends TestCase
             'deskripsi_perusahaan' => 'Perusahaan pengembang perangkat lunak dan solusi cloud regional Sulawesi.',
             'website_url' => 'https://celebestech.co.id',
             'provinsi' => 'Sulawesi Selatan',
-            'kabupaten_kota' => 'Kota Makassar',
-            'alamat' => 'Jl. AP Pettarani No. 18, Kec. Panakkukang',
+            'kabupaten_kota' => 'Kota Parepare',
+            'alamat' => 'Jl. Bau Massepe No. 18, Kec. Bacukiki Barat',
             'google_maps_url' => 'https://maps.google.com/?q=-5.147665,119.432731',
             'bentuk_badan_usaha' => 'PT',
             'nib' => '1234567890123',
@@ -72,7 +76,7 @@ class Phase3CPerusahaanUmkmRegistrationTest extends TestCase
         $this->assertSame('081234567890', $perusahaan->no_whatsapp);
         $this->assertSame('51-200 Karyawan', $perusahaan->skala_perusahaan);
         $this->assertSame('Sulawesi Selatan', $perusahaan->provinsi);
-        $this->assertSame('Kota Makassar', $perusahaan->kabupaten_kota);
+        $this->assertSame('Kota Parepare', $perusahaan->kabupaten_kota);
         $this->assertSame('PT', $perusahaan->bentuk_badan_usaha);
         $this->assertSame('1234567890123', $perusahaan->nib);
         $this->assertSame('1234567890123456', $perusahaan->npwp);
@@ -119,14 +123,14 @@ class Phase3CPerusahaanUmkmRegistrationTest extends TestCase
             'no_whatsapp' => '+6285212345678',
             'password' => 'RahasiaUmkm99!',
             'password_confirmation' => 'RahasiaUmkm99!',
-            'nama_perusahaan' => 'Kopi Daeng Gorontalo',
+            'nama_perusahaan' => 'Kopi Daeng Pinrang',
             'logo' => UploadedFile::fake()->image('kedai-depan.jpg', 200, 200),
             'bidang_industri' => 'Kuliner & F&B',
-            'deskripsi_perusahaan' => 'Kedai kopi lokal yang melayani kopi susu gula aren dan camilan khas Gorontalo.',
-            'media_sosial' => '@kopidaeng.gtlo',
-            'provinsi' => 'Gorontalo',
-            'kabupaten_kota' => 'Kota Gorontalo',
-            'alamat' => 'Jl. Nani Wartabone No. 45, Kota Selatan',
+            'deskripsi_perusahaan' => 'Kedai kopi lokal yang melayani kopi susu gula aren dan camilan khas Pinrang.',
+            'media_sosial' => '@kopidaeng.pinrang',
+            'provinsi' => 'Sulawesi Selatan',
+            'kabupaten_kota' => 'Kab. Pinrang',
+            'alamat' => 'Jl. Jend. Sudirman No. 45, Kec. Watang Sawitto',
             'google_maps_url' => 'https://maps.google.com/?q=0.543544,123.056769',
             'nib' => '',
             'dokumen_ktp_owner' => UploadedFile::fake()->image('ktp_owner.jpg', 300, 200),
@@ -142,9 +146,9 @@ class Phase3CPerusahaanUmkmRegistrationTest extends TestCase
 
         $this->assertSame('umkm', $umkm->tipe_usaha);
         $this->assertNull($umkm->nib);
-        $this->assertSame('Gorontalo', $umkm->provinsi);
-        $this->assertSame('Kota Gorontalo', $umkm->kabupaten_kota);
-        $this->assertSame('@kopidaeng.gtlo', $umkm->media_sosial);
+        $this->assertSame('Sulawesi Selatan', $umkm->provinsi);
+        $this->assertSame('Kab. Pinrang', $umkm->kabupaten_kota);
+        $this->assertSame('@kopidaeng.pinrang', $umkm->media_sosial);
         $this->assertTrue($umkm->pakta_integritas_disetujui);
 
         $ktpDok = DokumenPerusahaan::query()
@@ -182,7 +186,7 @@ class Phase3CPerusahaanUmkmRegistrationTest extends TestCase
         $this->actingAs($admin)->get("/berkas/legalitas/{$ktpDok->id}")->assertStatus(200);
         $this->actingAs($admin)->get('/admin/akun')
             ->assertStatus(200)
-            ->assertSee('Kopi Daeng Gorontalo')
+            ->assertSee('Kopi Daeng Pinrang')
             ->assertSee('UMKM')
             ->assertSee('KTP Pemilik');
     }

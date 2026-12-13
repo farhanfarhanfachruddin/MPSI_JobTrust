@@ -94,8 +94,8 @@ class AutoScreeningServiceTest extends TestCase
         $this->assertStringContainsString('Pendidikan terakhir', $lamaran->alasan_penolakan);
         $this->assertStringContainsString('Pengalaman kerja', $lamaran->alasan_penolakan);
         // Skor tetap dihitung proporsional karena CV valid:
-        // Skill 50 + Edu (2/3)*25=16.6667 + Exp (1/3)*20=6.6667 + Dom 5 = 78.33
-        $this->assertSame(78.33, $lamaran->skor_kecocokan);
+        // Skill 50 + Edu (4/5)*25=20 + Exp (1/3)*20=6.6667 + Dom 5 = 81.67
+        $this->assertSame(81.67, $lamaran->skor_kecocokan);
     }
 
     public function test_candidate_passing_hard_gate_but_below_min_score_is_rejected_with_missing_skills(): void
@@ -275,5 +275,38 @@ class AutoScreeningServiceTest extends TestCase
         ]);
 
         return [$pelamar->fresh('user'), $cv];
+    }
+
+    public function test_sd_and_smp_education_levels_are_supported_and_ordered_in_auto_screening(): void
+    {
+        [$lowonganSmp] = $this->createLowongan([
+            'lokasi_kerja' => 'Kota Makassar',
+            'min_pendidikan' => 'SMP',
+            'min_pengalaman_tahun' => 0,
+            'skill_wajib' => ['Kebersihan'],
+            'batas_skor_minimal' => 70.00,
+        ]);
+
+        [$pelamarSmp, $cvSmp] = $this->createPelamarWithCv([
+            'domisili' => 'Kota Makassar',
+            'pendidikan_terakhir' => 'SMP',
+            'pengalaman_tahun' => 0,
+            'daftar_skill' => ['Kebersihan'],
+        ]);
+
+        [$pelamarSd, $cvSd] = $this->createPelamarWithCv([
+            'domisili' => 'Kota Makassar',
+            'pendidikan_terakhir' => 'SD',
+            'pengalaman_tahun' => 0,
+            'daftar_skill' => ['Kebersihan'],
+        ]);
+
+        $hasilSmp = $this->service->screen($lowonganSmp, $pelamarSmp, $cvSmp);
+        $this->assertSame('Lolos Screening', $hasilSmp->status);
+        $this->assertSame(100.0, $hasilSmp->skor_kecocokan);
+
+        $hasilSd = $this->service->screen($lowonganSmp, $pelamarSd, $cvSd);
+        $this->assertSame('Ditolak Otomatis', $hasilSd->status);
+        $this->assertStringContainsString('Pendidikan terakhir (SD) tidak memenuhi syarat minimal (SMP)', (string) $hasilSd->alasan_penolakan);
     }
 }

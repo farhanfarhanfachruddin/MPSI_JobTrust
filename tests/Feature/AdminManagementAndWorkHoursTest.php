@@ -742,7 +742,7 @@ class AdminManagementAndWorkHoursTest extends TestCase
                 'jabatan_pic' => 'HR Lead',
                 'no_whatsapp' => '081244556677',
                 'provinsi' => 'Sulawesi Selatan',
-                'kabupaten_kota' => 'Kota Makassar',
+                'kabupaten_kota' => 'Kota Parepare',
                 'bentuk_badan_usaha' => 'PT',
                 'skala_perusahaan' => '51-200 Karyawan',
                 'nib' => '9120102345678',
@@ -762,7 +762,7 @@ class AdminManagementAndWorkHoursTest extends TestCase
         $this->assertSame('HR Lead', $company->jabatan_pic);
         $this->assertSame('081244556677', $company->no_whatsapp);
         $this->assertSame('Sulawesi Selatan', $company->provinsi);
-        $this->assertSame('Kota Makassar', $company->kabupaten_kota);
+        $this->assertSame('Kota Parepare', $company->kabupaten_kota);
         $this->assertSame('9120102345678', $company->nib);
         $this->assertNotNull($company->logo_path);
         Storage::disk('public')->assertExists($company->logo_path);

@@ -4,7 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Models\Perusahaan;
 use App\Models\User;
-use Closure;
+use App\Services\AutoScreeningService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,6 +26,21 @@ class RegisterRequest extends FormRequest
             if ($this->filled($numField)) {
                 $cleaned = preg_replace('/[\s\-\.]+/', '', (string) $this->input($numField));
                 $this->merge([$numField => $cleaned]);
+            }
+        }
+
+        if ($this->filled('kabupaten_kota')) {
+            $rawCity = trim((string) $this->input('kabupaten_kota'));
+            $cityAliases = [
+                'Kabupaten Pinrang' => 'Kab. Pinrang',
+                'Kabupaten Sidenreng Rappang' => 'Kab. Sidenreng Rappang',
+                'Kabupaten Sidenreng Rappang (Sidrap)' => 'Kab. Sidenreng Rappang',
+                'Kabupaten Barru' => 'Kab. Barru',
+                'Kabupaten Soppeng' => 'Kab. Soppeng',
+                'Kabupaten Enrekang' => 'Kab. Enrekang',
+            ];
+            if (isset($cityAliases[$rawCity])) {
+                $this->merge(['kabupaten_kota' => $cityAliases[$rawCity]]);
             }
         }
     }
@@ -61,7 +76,7 @@ class RegisterRequest extends FormRequest
             'pendidikan_terakhir' => [
                 'nullable',
                 'string',
-                Rule::in(['SMA/SMK', 'D3', 'S1', 'S2', 'S3']),
+                Rule::in(array_keys(AutoScreeningService::EDUCATION_LEVELS)),
             ],
             'pengalaman_tahun' => ['nullable', 'integer', 'min:0', 'max:60'],
             'daftar_skill' => ['nullable', 'array'],
@@ -69,8 +84,7 @@ class RegisterRequest extends FormRequest
         ];
 
         if ($isWizardPerusahaan) {
-            $sulawesi = config('sulawesi.provinsi', []);
-            $provinsiList = array_keys($sulawesi);
+            $ajatapparengCities = array_keys(config('sulawesi.ajatappareng', []));
 
             $rules = array_merge($rules, [
                 'form_mode' => ['required', 'string', Rule::in(['wizard_v2'])],
@@ -95,18 +109,13 @@ class RegisterRequest extends FormRequest
                 'media_sosial' => ['nullable', 'string', 'max:255'],
                 'email_kontak' => ['nullable', 'string', 'email', 'max:255'],
 
-                // Tahap 3: Lokasi Sulawesi
-                'provinsi' => ['required', 'string', Rule::in($provinsiList)],
+                // Tahap 3: Lokasi Wilayah Ajatappareng (Sulawesi Selatan)
+                'provinsi' => ['required', 'string', Rule::in(['Sulawesi Selatan'])],
                 'kabupaten_kota' => [
                     'required',
                     'string',
                     'max:100',
-                    function (string $attribute, mixed $value, Closure $fail) use ($sulawesi): void {
-                        $provinsi = (string) $this->input('provinsi', '');
-                        if (isset($sulawesi[$provinsi]) && ! in_array($value, $sulawesi[$provinsi], true)) {
-                            $fail('Kabupaten/Kota yang dipilih tidak termasuk dalam provinsi '.$provinsi.'.');
-                        }
-                    },
+                    Rule::in($ajatapparengCities),
                 ],
                 'alamat' => ['required', 'string', 'max:1000'],
                 'google_maps_url' => $tipeUsaha === Perusahaan::TIPE_UMKM
@@ -186,9 +195,10 @@ class RegisterRequest extends FormRequest
             'deskripsi_perusahaan.required' => 'Deskripsi profil usaha wajib diisi.',
             'deskripsi_perusahaan.min' => 'Deskripsi profil usaha minimal 20 karakter.',
             'website_url.url' => 'Format tautan website resmi tidak valid (awali dengan https:// atau http://).',
-            'provinsi.required' => 'Provinsi di Pulau Sulawesi wajib dipilih.',
-            'provinsi.in' => 'Cakupan lokasi hanya tersedia untuk 6 provinsi di Pulau Sulawesi.',
-            'kabupaten_kota.required' => 'Kabupaten / Kota wajib dipilih.',
+            'provinsi.required' => 'Provinsi Sulawesi Selatan wajib dipilih.',
+            'provinsi.in' => 'Cakupan lokasi hanya tersedia untuk 6 Wilayah Ajatappareng (Sulawesi Selatan).',
+            'kabupaten_kota.required' => 'Wilayah Ajatappareng (Kabupaten / Kota) wajib dipilih.',
+            'kabupaten_kota.in' => 'Kabupaten / Kota hanya tersedia untuk 6 Wilayah Ajatappareng (Kota Parepare, Kab. Pinrang, Kab. Sidrap, Kab. Barru, Kab. Soppeng, dan Kab. Enrekang).',
             'google_maps_url.required' => 'Tautan Google Maps wajib diisi untuk verifikasi lokasi UMKM.',
             'google_maps_url.url' => 'Format tautan Google Maps tidak valid.',
             'bentuk_badan_usaha.required' => 'Bentuk badan usaha wajib dipilih.',

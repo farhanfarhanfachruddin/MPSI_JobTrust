@@ -39,7 +39,7 @@ class ProfilController extends Controller
         return view('perusahaan.profil', [
             'perusahaan' => $perusahaan,
             'dokumens' => $dokumens,
-            'sulawesiProvinsi' => config('sulawesi.provinsi', []),
+            'ajatapparengMap' => config('sulawesi.ajatappareng', []),
         ]);
     }
 

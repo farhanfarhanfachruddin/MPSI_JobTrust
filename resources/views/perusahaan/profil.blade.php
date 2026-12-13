@@ -15,8 +15,8 @@
         'Lainnya' => 'Lainnya',
     ];
     $logoUrl = auth()->user()?->fotoProfilUrl() ?? $perusahaan->logoUrl();
-    $sulawesiMap = $sulawesiProvinsi ?? config('sulawesi.provinsi', []);
-    $initialProvinsi = (string) old('provinsi', $perusahaan->provinsi ?? '');
+    $ajatapparengOptions = $ajatapparengMap ?? config('sulawesi.ajatappareng', []);
+    $initialProvinsi = (string) old('provinsi', $perusahaan->provinsi ?: 'Sulawesi Selatan');
     $initialKabupaten = (string) old('kabupaten_kota', $perusahaan->kabupaten_kota ?? '');
     $skalaOptions = [
         'UMKM / Perorangan',
@@ -79,22 +79,20 @@
             <section class="jt-card min-w-0 p-6"
                      x-data="{
                          saving: false,
-                         sulawesiMap: @js($sulawesiMap),
+                         ajatapparengOptions: @js($ajatapparengOptions),
                          provinsi: @js($initialProvinsi),
                          kabupatenKota: @js($initialKabupaten),
                          logoPreview: @js($logoUrl),
                          logoName: '',
                          removeLogo: false,
                          get availableKabupaten() {
-                             const list = this.sulawesiMap[this.provinsi] || [];
-                             if (this.kabupatenKota && !list.includes(this.kabupatenKota) && this.provinsi === @js($initialProvinsi)) {
-                                 return [...list, this.kabupatenKota];
+                             if (this.provinsi !== 'Sulawesi Selatan') {
+                                 return [];
                              }
-                             return list;
+                             return Object.entries(this.ajatapparengOptions).map(([value, label]) => ({ value, label }));
                          },
                          onProvinsiChange() {
-                             const list = this.sulawesiMap[this.provinsi] || [];
-                             if (!list.includes(this.kabupatenKota)) {
+                             if (!this.availableKabupaten.some(item => item.value === this.kabupatenKota)) {
                                  this.kabupatenKota = '';
                              }
                          },
@@ -241,21 +239,18 @@
 
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div class="min-w-0">
-                                <label for="provinsi" class="block text-xs font-bold text-slate-700">Provinsi (Sulawesi)</label>
+                                <label for="provinsi" class="block text-xs font-bold text-slate-700">Provinsi (Sulawesi Selatan)</label>
                                 <select id="provinsi" name="provinsi" x-model="provinsi" @change="onProvinsiChange()" class="jt-input mt-1.5">
-                                    <option value="">-- Pilih Provinsi --</option>
-                                    @foreach (array_keys($sulawesiMap) as $provName)
-                                        <option value="{{ $provName }}" @selected($initialProvinsi === $provName)>{{ $provName }}</option>
-                                    @endforeach
+                                    <option value="Sulawesi Selatan" @selected($initialProvinsi === 'Sulawesi Selatan')>Sulawesi Selatan</option>
                                 </select>
                             </div>
 
                             <div class="min-w-0">
-                                <label for="kabupaten_kota" class="block text-xs font-bold text-slate-700">Kabupaten / Kota</label>
+                                <label for="kabupaten_kota" class="block text-xs font-bold text-slate-700">Wilayah Ajatappareng (Kabupaten / Kota)</label>
                                 <select id="kabupaten_kota" name="kabupaten_kota" x-model="kabupatenKota" class="jt-input mt-1.5">
-                                    <option value="">-- Pilih Kabupaten / Kota --</option>
-                                    <template x-for="kab in availableKabupaten" :key="kab">
-                                        <option :value="kab" x-text="kab" :selected="kabupatenKota === kab"></option>
+                                    <option value="">Wilayah Ajatappareng</option>
+                                    <template x-for="kab in availableKabupaten" :key="kab.value">
+                                        <option :value="kab.value" x-text="kab.label" :selected="kabupatenKota === kab.value"></option>
                                     </template>
                                 </select>
                             </div>
